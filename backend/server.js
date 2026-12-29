@@ -12,12 +12,21 @@ const { createMcpDraft } = require('./mcpClient');
 const app = express();
 const PORT = CONFIG.PORT;
 
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// Simple request log
+// Structured request logging (production-friendly)
 app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} ${req.method} ${req.path}`);
+  const start = Date.now();
+  res.on('finish', () => {
+    console.log(JSON.stringify({
+      ts: new Date().toISOString(),
+      method: req.method,
+      path: req.path,
+      status: res.statusCode,
+      ms: Date.now() - start
+    }));
+  });
   next();
 });
 
@@ -30,7 +39,14 @@ function validateUserId(userId) {
 }
 
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', version: '1.0.0', service: 'x-ads-mcp-x402-oss', uptime: process.uptime() });
+  res.json({
+    status: 'ok',
+    version: '1.1.0',
+    service: 'x-ads-mcp-x402-oss',
+    uptime: Math.round(process.uptime()),
+    bufferPercent: CONFIG.BUFFER_PERCENT,
+    feeThreshold: CONFIG.FEE_THRESHOLD_USD
+  });
 });
 
 app.get('/api/cmc/projects', (req, res) => {
@@ -201,7 +217,7 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v1.0 listening on ${PORT}`);
+  console.log(JSON.stringify({ msg: 'X Ads MCP x402 OSS v1.1 listening', port: PORT }));
   console.log(`Health: http://localhost:${PORT}/health`);
   console.log(`UI: http://localhost:${PORT}/`);
 });
