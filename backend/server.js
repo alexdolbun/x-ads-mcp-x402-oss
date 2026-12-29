@@ -31,7 +31,7 @@ function validateUserId(userId) {
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: '1.2.0',
+    version: '1.3.0',
     service: 'x-ads-mcp-x402-oss',
     uptime: process.uptime(),
     mcpLive: !!process.env.X_ADS_ACCESS_TOKEN
@@ -206,7 +206,7 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v1.2 listening on ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v1.3 listening on ${PORT}`);
   console.log(`Health: http://localhost:${PORT}/health`);
   console.log(`UI: http://localhost:${PORT}/`);
   console.log(`MCP live mode: ${!!process.env.X_ADS_ACCESS_TOKEN}`);
