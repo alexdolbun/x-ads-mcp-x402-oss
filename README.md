@@ -1,4 +1,4 @@
-# X Ads MCP x402 OSS — Production Framework (v1.3)
+# X Ads MCP x402 OSS — Production Framework (v1.4)
 
 Super-efficient modular open-source framework for stablecoin top-ups (ZCHF, USDC and 100+ currencies) and compliant X Ads campaign drafts via MCP. Free < $1M USD turnover; 0.1% fee above that to your stablecoin address.
 
@@ -10,7 +10,7 @@ npm start
 ```
 Health: `/health` · UI: `/`
 
-## Features That Execute
+## Executing Features
 - Multi-pass content decision model (absolute blocks + restricted categories)
 - 25% buffer + fee logic on every spend and batch
 - FX normalization
