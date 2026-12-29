@@ -1,11 +1,10 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "0.2.0",
-  "description": "OSS framework for X Ads MCP with x402 stablecoin top-ups",
+  "version": "0.3.0",
+  "description": "OSS framework for X Ads MCP with x402, buffers, FX checks, pixel & ROI",
   "main": "backend/server.js",
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js"
+    "start": "node backend/server.js"
   },
   "dependencies": {
     "express": "^4.19.2",

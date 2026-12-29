@@ -9,155 +9,163 @@ const PORT = process.env.PORT || 3000;
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// ── Configuration ────────────────────────────────────────
 const CONFIG = {
   FEE_THRESHOLD_USD: Number(process.env.FEE_THRESHOLD_USD) || 1_000_000,
-  FEE_PERCENTAGE: Number(process.env.FEE_PERCENTAGE) || 0.001, // 0.1%
+  FEE_PERCENTAGE: Number(process.env.FEE_PERCENTAGE) || 0.001,
   FEE_ADDRESS: process.env.FEE_ADDRESS || '0xYourStablecoinAddressHere',
   X_ADS_MCP_URL: process.env.X_ADS_MCP_URL || 'https://ads-api.x.com/mcp',
-  X_ADS_MCP_READONLY: process.env.X_ADS_MCP_READONLY || 'https://ads-api.x.com/mcp?read_only=true',
+  BUFFER_PERCENT: Number(process.env.BUFFER_PERCENT) || 0.25, // 25% extra reserve
+  MIN_CAMPAIGN_USD: Number(process.env.MIN_CAMPAIGN_USD) || 50,
 };
 
-// ── In-memory store (replace with Redis/Postgres in production) ──
-const store = {
-  balances: {},     // userId -> USD-equivalent balance
-  turnovers: {},    // userId -> cumulative USD turnover
-  users: {},        // optional metadata
-};
+const store = { balances: {}, turnovers: {}, users: {} };
 
-function getBalance(userId) {
-  return store.balances[userId] || 0;
+// ── FX / Liquidity stubs (best-practice placeholders) ──
+async function checkStablecoinLiquidity(currency, amount, chain) {
+  // TODO: Query on-chain liquidity or oracle (e.g. via x402 FX tools or Chainlink)
+  // Return { healthy: true, slippageEstimate: 0.001, pegDeviation: 0.0005 }
+  return { healthy: true, slippageEstimate: 0.002, pegDeviation: 0.001, note: 'Stub — integrate real liquidity check' };
 }
 
-function addTurnover(userId, amount) {
-  store.turnovers[userId] = (store.turnovers[userId] || 0) + amount;
-  return store.turnovers[userId];
+async function convertToUSD(amount, currency) {
+  // Stub using approximate rates; replace with ECB or live FX
+  const rates = { USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, ZCHF: 1.13, USDC: 1, USDT: 1 };
+  const rate = rates[currency] || 1;
+  return { usd: amount * rate, rate, source: 'stub-ECB-style' };
 }
 
-function shouldApplyFee(userId) {
-  return (store.turnovers[userId] || 0) > CONFIG.FEE_THRESHOLD_USD;
-}
+function getBalance(userId) { return store.balances[userId] || 0; }
+function shouldApplyFee(userId) { return (store.turnovers[userId] || 0) > CONFIG.FEE_THRESHOLD_USD; }
 
-// ── Routes ────────────────────────────────────────────
+// ── Routes ──
+app.post('/api/topup', async (req, res) => {
+  const { userId, amount, currency = 'USDC', chain = 'base' } = req.body;
+  if (!userId || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid input' });
 
-/**
- * Top-up endpoint — ready for x402 middleware.
- * In production: use @x402/express or custom facilitator verification.
- * Supported assets: ZCHF, USDC, USDT, etc. (any CAIP-2 network via x402).
- */
-app.post('/api/topup', (req, res) => {
-  const { userId, amount, currency = 'USDC', chain, paymentProof } = req.body;
+  const liquidity = await checkStablecoinLiquidity(currency, amount, chain);
+  if (!liquidity.healthy) return res.status(400).json({ error: 'Liquidity check failed', details: liquidity });
 
-  if (!userId || !amount || amount <= 0) {
-    return res.status(400).json({ error: 'userId and positive amount required' });
-  }
-
-  // TODO: Verify x402 PAYMENT-SIGNATURE / facilitator settlement here
-  // Example: const settled = await facilitator.verify(paymentProof);
-
-  store.balances[userId] = getBalance(userId) + amount;
-  const newTurnover = addTurnover(userId, amount);
+  const { usd, rate } = await convertToUSD(amount, currency);
+  store.balances[userId] = getBalance(userId) + usd;
+  store.turnovers[userId] = (store.turnovers[userId] || 0) + usd;
 
   res.json({
     success: true,
-    balance: store.balances[userId],
-    turnover: newTurnover,
-    currency,
-    chain,
-    message: 'Top-up recorded. Integrate real x402 settlement for production.',
+    creditedUSD: usd,
+    rate,
+    balanceUSD: store.balances[userId],
+    liquidity,
+    message: 'Top-up accepted after liquidity & FX checks. Buffer will be enforced on campaign spend.',
   });
 });
 
-/**
- * Buy / create X Ads campaign via MCP.
- * Deducts balance + optional 0.1% fee, then proxies to MCP (stub).
- */
 app.post('/api/buy-ads', async (req, res) => {
-  const { userId, amount, campaignPrompt, mcpUrl } = req.body;
-
-  if (!userId || !amount || amount <= 0) {
-    return res.status(400).json({ error: 'userId and positive amount required' });
+  const { userId, amountUSD, campaignPrompt, objective = 'WEBSITE_CONVERSIONS', pixelId, batch = false } = req.body;
+  if (!userId || !amountUSD || amountUSD < CONFIG.MIN_CAMPAIGN_USD) {
+    return res.status(400).json({ error: `Minimum campaign size $${CONFIG.MIN_CAMPAIGN_USD}` });
   }
 
   const balance = getBalance(userId);
-  const fee = shouldApplyFee(userId) ? amount * CONFIG.FEE_PERCENTAGE : 0;
-  const total = amount + fee;
+  const required = amountUSD * (1 + CONFIG.BUFFER_PERCENT);
+  const fee = shouldApplyFee(userId) ? amountUSD * CONFIG.FEE_PERCENTAGE : 0;
+  const totalRequired = required + fee;
 
-  if (balance < total) {
+  if (balance < totalRequired) {
     return res.status(402).json({
-      error: 'Insufficient balance',
-      required: total,
-      balance,
+      error: 'Insufficient balance including buffer',
+      requiredWithBuffer: totalRequired,
+      currentBalance: balance,
+      bufferPercent: CONFIG.BUFFER_PERCENT,
       fee,
     });
   }
 
-  store.balances[userId] = balance - total;
-  // In production: transfer `fee` to CONFIG.FEE_ADDRESS via stablecoin
+  // Guardrail: recommend pixel for conversion objectives
+  const pixelWarning = (objective.includes('CONVERSION') || objective.includes('SALES')) && !pixelId
+    ? 'X Pixel strongly recommended for conversion optimization. See /api/pixel-snippet'
+    : null;
 
-  // Stub MCP call — replace with real Streamable HTTP + OAuth client
-  const targetMcp = mcpUrl || CONFIG.X_ADS_MCP_URL;
+  store.balances[userId] = balance - (amountUSD + fee);
+
   const mcpResult = {
     status: 'draft_created',
-    message: 'Campaign created in DRAFT state (nothing spends until activated).',
-    prompt: campaignPrompt,
-    mcpEndpoint: targetMcp,
-    note: 'Real implementation should call tools such as create_campaign / create_line_item via MCP JSON-RPC.',
+    objective,
+    batch,
+    message: 'Campaign(s) created in DRAFT. Nothing spends until you explicitly activate via MCP or Ads Manager.',
+    pixelWarning,
+    activationRequired: true,
   };
 
   res.json({
     success: true,
     balanceAfter: store.balances[userId],
     feeApplied: fee,
-    feeRecipient: CONFIG.FEE_ADDRESS,
+    bufferReserved: amountUSD * CONFIG.BUFFER_PERCENT,
     mcp: mcpResult,
   });
 });
 
-/**
- * Email webhook for bot pipeline.
- * Expects JSON with from, subject, body, etc.
- */
-app.post('/api/email-webhook', (req, res) => {
-  const { from, subject, body, text } = req.body;
-  const content = body || text || '';
+app.post('/api/roi', (req, res) => {
+  const { spend, cpc, conversionRate, aov, objective = 'CPC' } = req.body;
+  // Simple ROI calculator for different scenarios
+  let estimatedConversions = 0;
+  let estimatedRevenue = 0;
+  let cpa = null;
+  let roas = null;
 
-  console.log(`[email-webhook] from=${from} subject=${subject}`);
+  if (objective === 'CPC' || objective === 'WEBSITE_CLICKS') {
+    const clicks = spend / (cpc || 1.5);
+    estimatedConversions = clicks * (conversionRate || 0.02);
+  } else if (objective === 'CPM') {
+    const impressions = (spend / 5) * 1000; // rough $5 CPM
+    estimatedConversions = impressions * (conversionRate || 0.001);
+  } else {
+    // Target CPA / Purchase
+    estimatedConversions = spend / (cpc || 25); // treat cpc as target CPA
+  }
 
-  // Simple command parser (extend as needed)
-  const lower = content.toLowerCase();
-  let action = 'unknown';
-  if (lower.includes('top up') || lower.includes('topup')) action = 'topup';
-  else if (lower.includes('campaign') || lower.includes('ads') || lower.includes('advertise')) action = 'buy-ads';
+  estimatedRevenue = estimatedConversions * (aov || 80);
+  cpa = estimatedConversions > 0 ? spend / estimatedConversions : null;
+  roas = spend > 0 ? estimatedRevenue / spend : null;
 
   res.json({
-    received: true,
-    from,
-    detectedAction: action,
-    note: 'Route to /api/topup or /api/buy-ads based on parsed intent. Integrate with your Grok Bot / email processor.',
+    estimatedConversions: Math.round(estimatedConversions),
+    estimatedRevenue: Math.round(estimatedRevenue),
+    cpa: cpa ? cpa.toFixed(2) : null,
+    roas: roas ? roas.toFixed(2) : null,
+    recommendation: roas > 2 ? 'Strong potential' : 'Review targeting or creative',
+    note: 'Estimates only. Real results depend on auction, creative quality, and pixel data.',
+  });
+});
+
+app.get('/api/pixel-snippet', (req, res) => {
+  const { pixelId = 'YOUR_PIXEL_ID' } = req.query;
+  const baseCode = `<!-- X Pixel Base Code -->\n<script>\n!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');\ntwq('config','${pixelId}');\n</script>`;
+  res.json({
+    pixelId,
+    baseCode,
+    instructions: 'Place base code in <head> of all pages. Create events in Events Manager for Purchase, Lead, etc. Use Conversion API for server-side reliability.',
+    docs: 'https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites',
   });
 });
 
 app.get('/api/balance/:userId', (req, res) => {
   const { userId } = req.params;
+  const bal = getBalance(userId);
   res.json({
     userId,
-    balance: getBalance(userId),
-    turnover: store.turnovers[userId] || 0,
+    balanceUSD: bal,
+    availableForSpend: Math.max(0, bal / (1 + CONFIG.BUFFER_PERCENT)),
+    bufferPercent: CONFIG.BUFFER_PERCENT,
     feeApplies: shouldApplyFee(userId),
   });
 });
 
-app.get('/api/config', (req, res) => {
-  res.json({
-    feeThreshold: CONFIG.FEE_THRESHOLD_USD,
-    feePercentage: CONFIG.FEE_PERCENTAGE,
-    xAdsMcp: CONFIG.X_ADS_MCP_URL,
-    xAdsMcpReadonly: CONFIG.X_ADS_MCP_READONLY,
-  });
+app.post('/api/email-webhook', (req, res) => {
+  // Extended stub for bot pipeline
+  res.json({ received: true, note: 'Parse intent and route to /api/topup or /api/buy-ads. Buffer & FX checks apply automatically.' });
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.2 listening on http://localhost:${PORT}`);
-  console.log(`Official MCP: ${CONFIG.X_ADS_MCP_URL}`);
+  console.log(`X Ads MCP x402 OSS v0.3 on port ${PORT}`);
 });

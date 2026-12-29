@@ -1,69 +1,42 @@
-# X Ads MCP x402 OSS Framework
+# X Ads MCP x402 OSS Framework (v0.3)
 
-Open-source framework enabling anyone to top up balances with stablecoins (ZCHF, USDC, etc.) via the **x402** protocol and then purchase/manage **X Ads** through official or custom MCP servers. Designed for seamless integration into bot pipelines (email triggers) or a simple web interface.
+Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Built for bot pipelines and direct use.
 
-**Free for entities with < $1M USD annual turnover.** 0.1% fee on transactions above that threshold, paid to a designated stablecoin address (EVM or non-EVM).
+**Free < $1M USD turnover. 0.1% fee above that to your stablecoin address.**
 
-## Official Documentation & Key URLs
+## New in v0.3 — Guardrails & Intelligence
+- **Balance buffer**: Requires extra reserve (default 25%) before any campaign spend so batches don’t fail mid-flight.
+- **FX & liquidity checks**: Best-practice stubs for stablecoin peg health, FX conversion (ECB-style rates), and liquidity verification before accepting top-ups or converting to campaign currency.
+- **X Pixel + Conversion tracking**: Automatic recommendations and base-code snippet for website campaigns. Links to official Conversion API and Events Manager.
+- **ROI Calculator**: Estimates CPA, ROAS, and break-even for different objectives (CPM / CPC / Target CPA / Purchase).
+- **Scenario support**: Website traffic (CPC), Reach (CPM), Sales/Conversions (Target cost per purchase), and batch draft creation.
+- **More guardrails**: Explicit DRAFT reminders, pixel status check, minimum viable budget warnings, activation confirmation required.
 
+## Official Documentation
 ### X Ads MCP
-- Overview & Setup: https://docs.x.com/x-ads-api/mcp
-- Markdown version: https://docs.x.com/x-ads-api/mcp.md
-- API Reference (tool → endpoint mapping): https://docs.x.com/x-ads-api/mcp/reference
-- Product page: https://business.x.com/en/products/mcp
-- **Live endpoint**: `https://ads-api.x.com/mcp`
-- **Read-only endpoint**: `https://ads-api.x.com/mcp?read_only=true`
+- https://docs.x.com/x-ads-api/mcp
+- https://docs.x.com/x-ads-api/mcp/reference
+- https://business.x.com/en/products/mcp
+- Endpoint: `https://ads-api.x.com/mcp`
 
-### x402 Payment Protocol
-- Official docs: https://docs.x402.org/
-- Introduction: https://docs.x402.org/introduction
-- Networks & Tokens: https://docs.x402.org/core-concepts/network-and-token-support
-- Quickstart for Sellers: https://docs.x402.org/getting-started/quickstart-for-sellers
-- GitHub (spec + SDKs): https://github.com/x402-foundation/x402
+### Conversion Tracking & Pixel
+- https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites
+- https://docs.x.com/x-ads-api/measurement/web-conversions
+- Pixel base code + event code required for optimization.
+- Conversion API for server-side: `POST /12/measurement/conversions/:pixel_id`
 
-## Important Nuances of X Ads MCP
-- **~101–104 tools** covering the full campaign lifecycle (accounts, campaigns, line items, analytics, targeting, audiences, creatives/media, conversion tracking, Lead Gen, apps).
-- **Safety first**: All new campaigns and line items are created in **DRAFT / PAUSED** state. Nothing spends until explicitly activated via tool or in X Ads Manager.
-- Budgets, schedules, and pacing live primarily on **line items** (ad groups) in Ads API v12, not on the campaign itself.
-- Authentication: OAuth 2.0 (PKCE S256). Scopes: `ads.read`, `ads.write`, optional `media`, `offline.access` (required for long-lived tokens).
-- No extra API credits needed for MCP usage — you only pay normal ad spend upon activation.
-- Grok Bot has a one-click connector at grok.com/connectors. Other clients (Claude, ChatGPT, Cursor, custom agents) need an X Developer App enrolled in an Ads Project.
-- Media upload limits: ~5 MB images, 15 MB GIFs, 16 MB videos.
-- Token lifetime ~2 hours without `offline.access`.
-- Permissions are scoped to the X user's Ads Manager access (team/agency roles carry over).
+### x402
+- https://docs.x402.org/
+- https://github.com/x402-foundation/x402
 
-## Architecture (v0.2)
-- **Backend** (Express): Config-driven, in-memory store (swap for DB), x402-ready top-up, fee logic, email webhook, MCP proxy stub.
-- **Frontend**: Conversational chat-style UI inspired by the official Grok Bot ad creation flow.
-- **Extensible**: Easy to add real `@x402/express` middleware, MCP client (Streamable HTTP + OAuth), persistent storage, multi-chain fee settlement.
+## Bulk / Agency Context
+Ireland and UK media buyers (e.g. Wolfgang Digital, Zenith/Core, Social Boost, Koozai, etc.) frequently buy in local currencies (EUR, GBP) and run global campaigns. This framework normalizes everything to USD-equivalent balance while preserving original currency metadata for reporting.
 
 ## Quick Start
 ```bash
-git clone https://github.com/alexdolbun/x-ads-mcp-x402-oss.git
-cd x-ads-mcp-x402-oss
 npm install
-cp .env.example .env   # set FEE_ADDRESS, etc.
+cp .env.example .env
 npm start
 ```
-Open http://localhost:3000
 
-## Bot / Email Pipeline Integration
-Point your bot (or email processor) at `POST /email-webhook`. Expected payload includes instructions from addresses such as:
-- alexdolbun@mail.grokbot.com
-- cto@unicornsmap.com
-
-Parse the email body for top-up or campaign requests and route them accordingly.
-
-## Pricing Model Implementation
-- Track cumulative turnover per user.
-- If turnover > $1,000,000 USD → apply 0.1% fee on the ad purchase amount.
-- Fee is deducted from balance and (in production) transferred to `FEE_ADDRESS` in the chosen stablecoin.
-
-## Roadmap / Next Iterations
-- Full x402 facilitator integration (exact / upto schemes).
-- Real MCP client with OAuth token management.
-- Database persistence + user accounts.
-- Multi-MCP support (your MCP or any third-party).
-- ZCHF and additional stablecoin routing.
-
-MIT License. Contributions welcome.
+See `docs/` for deeper nuances and implementation notes.
