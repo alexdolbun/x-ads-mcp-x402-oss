@@ -15,6 +15,12 @@ const PORT = CONFIG.PORT;
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
+// Simple request log
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} ${req.method} ${req.path}`);
+  next();
+});
+
 function shouldApplyFee(userId) {
   return (store.getTurnover(userId) || 0) > CONFIG.FEE_THRESHOLD_USD;
 }
@@ -24,7 +30,7 @@ function validateUserId(userId) {
 }
 
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', version: '1.0.0', service: 'x-ads-mcp-x402-oss' });
+  res.json({ status: 'ok', version: '1.0.0', service: 'x-ads-mcp-x402-oss', uptime: process.uptime() });
 });
 
 app.get('/api/cmc/projects', (req, res) => {
@@ -58,7 +64,7 @@ app.post('/api/topup', async (req, res) => {
 });
 
 app.post('/api/buy-ads', async (req, res) => {
-  const { userId, amountUSD, campaignPrompt = '', creativeDesc = '', objective = 'WEBSITE_CONVERSIONS', pixelId } = req.body;
+  const { userId, amountUSD, campaignPrompt = '', creativeDesc = '', objective = 'WEBSITE_CLICKS', pixelId } = req.body;
   if (!validateUserId(userId) || typeof amountUSD !== 'number' || amountUSD < CONFIG.MIN_CAMPAIGN_USD) {
     return res.status(400).json({ error: `Invalid input. Min campaign $${CONFIG.MIN_CAMPAIGN_USD}` });
   }
@@ -196,4 +202,6 @@ app.post('/api/email-webhook', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`X Ads MCP x402 OSS v1.0 listening on ${PORT}`);
+  console.log(`Health: http://localhost:${PORT}/health`);
+  console.log(`UI: http://localhost:${PORT}/`);
 });

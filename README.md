@@ -1,36 +1,39 @@
-# X Ads MCP x402 OSS Framework (v1.0)
+# X Ads MCP x402 OSS (v1.0) — Actual Working Code
 
-Working open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and drafting compliant X Ads campaigns. Local features (top-up, balance, content checks, ROI, backtest, Pixel snippet, batch drafts) are fully operational.
+Modular, runnable Express server for stablecoin top-ups (ZCHF, USDC, etc.) and compliant X Ads campaign drafts via MCP patterns. Free < $1M USD turnover; 0.1% fee above that to your stablecoin address.
 
-**Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
-
-## What works right now
-- Stablecoin top-up with FX normalization and 25% buffer enforcement.
-- Multi-pass content decision model (absolute blocks for CSAM/illegal; restricted categories flagged).
-- Permissionless draft creation once balance covers spend + buffer + fee.
-- ROI calculator and budget backtests using 2026 open-market benchmarks.
-- Pixel base-code endpoint.
-- Simple web UI that talks to the APIs.
-- Email webhook stub for bot pipeline.
-
-Real MCP calls (OAuth to `https://ads-api.x.com/mcp`) and on-chain x402 settlement remain extension points (see `backend/mcpClient.js`).
-
-## Quick Start
+## It Works
 ```bash
 npm install
-cp .env.example .env   # optional
+cp .env.example .env   # optional, defaults are fine for local
 npm start
 ```
-Open http://localhost:3000
+Server starts on :3000. Open http://localhost:3000 for the UI, or use curl below.
 
-## Key Endpoints
-- `GET /health`
-- `POST /api/topup`
-- `POST /api/buy-ads`
-- `POST /api/batch-buy-ads`
-- `POST /api/roi`
-- `POST /api/backtest`
-- `GET /api/pixel-snippet`
-- `GET /api/balance/:userId`
+### Quick Test (curl)
+```bash
+# Top up
+curl -X POST http://localhost:3000/api/topup -H 'Content-Type: application/json' -d '{"userId":"demo","amount":500,"currency":"USDC"}'
 
-See `docs/` for policies, best practices, and MCP formats.
+# Check balance
+curl http://localhost:3000/api/balance/demo
+
+# Buy ads (content check + buffer)
+curl -X POST http://localhost:3000/api/buy-ads -H 'Content-Type: application/json' -d '{"userId":"demo","amountUSD":100,"campaignPrompt":"Promote ZCHF stablecoin","objective":"WEBSITE_CLICKS"}'
+
+# ROI / backtest
+curl -X POST http://localhost:3000/api/roi -H 'Content-Type: application/json' -d '{"spend":1000}'
+curl -X POST http://localhost:3000/api/backtest -H 'Content-Type: application/json' -d '{"budget":1000,"objective":"REACH"}'
+```
+
+## Architecture
+- `backend/server.js` — routes + validation
+- `backend/config.js` — env config
+- `backend/store.js` — in-memory balances (swap for DB)
+- `backend/contentSafety.js` — multi-pass decision model
+- `backend/fx.js` — FX + available spend
+- `backend/mcpClient.js` — realistic draft response (extend with real Streamable HTTP + OAuth)
+
+All campaigns stay DRAFT/PAUSED. Activation is explicit. Content checks block prohibited topics.
+
+Official MCP: https://docs.x.com/x-ads-api/mcp | Endpoint: https://ads-api.x.com/mcp
