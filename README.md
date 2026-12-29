@@ -1,46 +1,42 @@
-# X Ads MCP x402 OSS Framework (v0.4)
+# X Ads MCP x402 OSS Framework (v0.5)
 
-Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Optimized for bot pipelines, agencies, and bulk global media buying.
+Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Optimized for bot pipelines, agencies, bulk global media buying, and **stablecoin / crypto project marketing**.
 
 **Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
 
-## New in v0.4 — Bulk & Agency Excellence
-- **Expanded multi-currency FX**: Support for top currencies used by Ireland/UK agencies (EUR, GBP, CHF, USD, CAD, AUD, JPY, etc.) with ECB-style rate stubs and liquidity checks. Normalize all top-ups to USD-equivalent balance while preserving original currency metadata.
-- **Batch campaign drafting**: New `/api/batch-buy-ads` endpoint for creating multiple DRAFT campaigns/line items in one call — ideal for media buyers running global or multi-market campaigns.
-- **Agency mode stubs**: Multi-user balance tracking, agency fee overlays, and bulk activation reminders.
-- **Ireland & UK media buyer context**: Documentation on firms like Wolfgang Digital (Dublin), Core/Starcom (Ireland), Social Boost, Koozai, Oban International, and others who buy in local currencies (EUR/GBP) and run global campaigns. X Ads often bills in local currency where supported or USD/EUR otherwise.
-- **Marginal bulk options**: Notes on agency ad accounts, DSPs, and platforms for high-volume buying alongside direct X Ads MCP.
-- Strengthened buffer (25% default), pixel recommendations, ROI calculator, and guardrails from prior versions.
+## New in v0.5 — Stablecoin Marketing & CMC Integration
+- **CoinMarketCap API stub**: `/api/cmc/projects` pulls (or mocks) data on crypto projects suitable for X Ads promotion. Uses keyless public endpoints where possible (listings, quotes, categories). Ideal for discovering projects that can top up with stablecoins and run campaigns via this OSS framework.
+- **Stablecoin marketing notes**: Best practices for promoting stablecoins, DeFi, wallets, exchanges on X. Compliance reminders (certification required for financial products, no token sales, geo restrictions).
+- **Promo plan for 11.1K followers**: Collaboration invite tied to https://coinmarketcap.com/community/profile/alexdolbun/ — join the OSS community, top up with ZCHF/USDC, draft campaigns, and amplify via @alexdolbun network.
+- Retained: buffer (25%), FX/liquidity checks, batch drafting, Pixel/ROI, agency bulk support, Ireland/UK context.
 
 ## Official Documentation
 ### X Ads MCP
-- Overview: https://docs.x.com/x-ads-api/mcp
-- Reference (tools → endpoints): https://docs.x.com/x-ads-api/mcp/reference
-- Product: https://business.x.com/en/products/mcp
-- Endpoint: `https://ads-api.x.com/mcp` (read-only: `?read_only=true`)
-- Key tools: create_campaign (always PAUSED), create_line_item (budgets live here), activate_*, list_web_event_tags / create_web_event_tag for Pixel.
+- https://docs.x.com/x-ads-api/mcp
+- https://docs.x.com/x-ads-api/mcp/reference
+- Endpoint: `https://ads-api.x.com/mcp`
 
-### Conversion Tracking & Pixel
-- https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites
-- Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
+### CoinMarketCap API
+- Docs: https://coinmarketcap.com/api/documentation/
+- Keyless Public API: prefix paths with `/public-api` on pro-api.coinmarketcap.com (no key needed for listings, simple price, etc.)
+- Free Basic tier available for higher limits.
 
-### x402 & FX
+### x402 & Crypto Ads Policies
 - https://docs.x402.org/
-- Multi-currency support via CAIP-2 networks and stablecoins.
+- X crypto advertising requires certification + local licenses for exchanges/wallets/DeFi; token sales banned; some countries restricted.
 
-### X Ads Billing Currencies
-- Local currency where supported; otherwise USD or EUR. See https://business.x.com/en/help/account-setup/billing-basics/ads-currency
-
-## Bulk / Agency Scenarios
-Ireland agencies (Wolfgang Digital, Core, Starcom) and UK firms (Social Boost, Koozai, Oban) frequently manage multi-currency budgets for global reach. This framework lets them top up in ZCHF/EUR/GBP/USDC, apply buffers, calculate ROI, draft batches via MCP, and track fees — all while staying free under $1M turnover.
-
-Other bulk options: Agency ad accounts (higher trust), DSPs for programmatic, or direct MCP for AI-native control.
+## Stablecoin Marketing Use Case
+Projects (especially stablecoins, DePIN, AI agents, DeFi) can:
+1. Top up balance with ZCHF / USDC / EURC via x402.
+2. Pull relevant project data from CMC.
+3. Draft conversion-optimized campaigns (with Pixel) in batches.
+4. Collaborate with the OSS community and @alexdolbun’s 11.1K CMC followers for amplification.
 
 ## Quick Start
 ```bash
 npm install
-cp .env.example .env   # set FEE_ADDRESS, BUFFER_PERCENT, etc.
+cp .env.example .env
 npm start
 ```
 
-See `docs/AGENCY_BULK.md` for deeper notes.
+See `docs/STABLECOIN_MARKETING.md` and `docs/PROMO_PLAN.md`.

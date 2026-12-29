@@ -1,7 +1,7 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "0.4.0",
-  "description": "OSS framework for X Ads MCP with x402, buffers, multi-currency FX, batch drafting for agencies",
+  "version": "0.5.0",
+  "description": "OSS framework for X Ads MCP with x402, buffers, multi-currency, CMC crypto project discovery, stablecoin marketing",
   "main": "backend/server.js",
   "scripts": { "start": "node backend/server.js" },
   "dependencies": {
