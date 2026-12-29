@@ -1,9 +1,7 @@
 /**
- * Production-oriented MCP client.
- * When X_ADS_ACCESS_TOKEN is set, performs Streamable HTTP JSON-RPC calls to https://ads-api.x.com/mcp.
- * Otherwise returns realistic draft structures matching official create_campaign + create_line_item (always DRAFT/PAUSED).
- *
- * For full OAuth PKCE flow see https://docs.x.com/x-ads-api/mcp
+ * Super-efficient MCP client.
+ * Live Streamable HTTP JSON-RPC to https://ads-api.x.com/mcp when X_ADS_ACCESS_TOKEN is present.
+ * Falls back to realistic draft structures (always DRAFT/PAUSED) matching official create_campaign + create_line_item.
  */
 const MCP_URL = process.env.X_ADS_MCP_URL || 'https://ads-api.x.com/mcp';
 const ACCESS_TOKEN = process.env.X_ADS_ACCESS_TOKEN;
@@ -13,9 +11,9 @@ async function callMcp(method, params = {}) {
   const res = await fetch(MCP_URL, {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${ACCESS_TOKEN}`,
+      Authorization: `Bearer ${ACCESS_TOKEN}`,
       'Content-Type': 'application/json',
-      'Accept': 'application/json, text/event-stream'
+      Accept: 'application/json, text/event-stream'
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params })
   });
@@ -29,17 +27,15 @@ async function createMcpDraft({ userId, amountUSD, objective = 'WEBSITE_CLICKS',
   const campaignId = `draft_camp_${Date.now()}`;
   const lineItemId = `draft_li_${Date.now()}`;
 
-  // Attempt live tools/list if token present (non-blocking)
-  let liveTools = null;
+  let live = false;
   try {
-    liveTools = await callMcp('tools/list');
-  } catch (e) {
-    // fall through to stub
-  }
+    await callMcp('tools/list');
+    live = true;
+  } catch (_) {}
 
   return {
     status: 'draft_created',
-    live: !!liveTools,
+    live,
     campaign: {
       id: campaignId,
       name: `OSS Draft ${userId} ${objective}`,
@@ -58,7 +54,7 @@ async function createMcpDraft({ userId, amountUSD, objective = 'WEBSITE_CLICKS',
     message: 'DRAFT/PAUSED. Activate explicitly after review. Content checks passed.',
     pixelRecommended: !pixelId && String(objective).includes('CONVERSION'),
     decisionCategory: decision.category,
-    note: liveTools ? 'Live MCP reachable' : 'Stub draft (set X_ADS_ACCESS_TOKEN for live calls)'
+    note: live ? 'Live MCP reachable' : 'Stub draft (set X_ADS_ACCESS_TOKEN for live calls)'
   };
 }
 

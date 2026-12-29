@@ -1,37 +1,30 @@
-# X Ads MCP x402 OSS — Production-Oriented Framework (v1.1)
+# X Ads MCP x402 OSS — Super-Efficient Production Framework (v1.2)
 
-Super-efficient, modular open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and creating compliant, conversion-optimized X Ads campaign drafts via MCP patterns. Designed for bot pipelines, agencies, and bulk global media buying.
+Modular, high-performance open-source framework for stablecoin top-ups (ZCHF, USDC and 100+ currencies) and compliant X Ads campaign drafts via MCP. Built for bot pipelines, agencies, and bulk global buyers.
 
-**Free for < $1M USD turnover. 0.1% fee above that paid to your stablecoin address (EVM or non-EVM).**
+**Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
 
-## It Works in Production Patterns
+## Production Run
 ```bash
 npm install
-cp .env.example .env   # set FEE_ADDRESS, optional X_ADS_ACCESS_TOKEN for live MCP
+cp .env.example .env   # set FEE_ADDRESS + optional X_ADS_ACCESS_TOKEN
 npm start
 ```
-Server on :3000. Health at `/health`. UI at `/`.
+- Health: `http://localhost:3000/health`
+- UI: `http://localhost:3000/`
+- All endpoints validated, buffered, and content-checked.
 
-### Live MCP (optional)
-Set `X_ADS_ACCESS_TOKEN` (Bearer from OAuth 2.0 PKCE, scopes `ads.read ads.write offline.access`). The MCP client will call `https://ads-api.x.com/mcp` via Streamable HTTP when the token is present; otherwise it returns realistic draft structures.
+## Core Efficiency
+- Modular (config / store / contentSafety / fx / mcpClient) for easy horizontal scaling and DB swap.
+- Multi-pass content decision model blocks prohibited content before any draft.
+- 25% buffer + fee logic on every spend and batch.
+- Live MCP Streamable HTTP when `X_ADS_ACCESS_TOKEN` is set; realistic drafts otherwise.
+- x402-ready top-up structure for `@x402/express` + facilitator.
 
-### x402 Top-ups
-The `/api/topup` flow is structured for `@x402/express` middleware. Wire a facilitator (e.g. https://x402.org/facilitator for testnets) and your receiving address.
-
-## Features
-- 25% default balance buffer before any spend
-- Multi-currency FX normalization + liquidity-ready stubs
-- Multi-pass content decision model (absolute blocks for CSAM/illegal; restricted handling for crypto/fintech, licensed gambling, commercial adult)
-- Batch campaign drafting
-- ROI calculator + open-market backtests
-- X Pixel snippet + Conversion API guidance
-- Permissionless draft after sufficient stablecoin top-up + checks
-- Email webhook for bot pipeline (alexdolbun@mail.grokbot.com, cto@unicornsmap.com)
-
-## Official Docs
+## Official Sources
 - MCP: https://docs.x.com/x-ads-api/mcp | https://docs.x.com/x-ads-api/mcp/reference
 - Endpoint: https://ads-api.x.com/mcp
 - x402: https://docs.x402.org/
 - Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
 
-See `docs/` for best practices, guardrails, agency notes, and content safety.
+See `docs/` for best practices by marginality, agency bulk notes, content safety, budgets, and MCP formats.

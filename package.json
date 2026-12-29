@@ -1,7 +1,7 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "1.1.0",
-  "description": "Production-oriented OSS framework for X Ads MCP + x402 stablecoin top-ups with modular engineering, content safety, buffers, multi-currency, ROI, and Pixel tooling",
+  "version": "1.2.0",
+  "description": "Super-efficient production OSS framework for X Ads MCP + x402 with modular engineering, content safety, buffers, multi-currency, ROI, and Pixel tooling",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
