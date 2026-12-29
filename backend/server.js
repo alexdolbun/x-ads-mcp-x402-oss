@@ -23,6 +23,10 @@ function validateUserId(userId) {
   return typeof userId === 'string' && userId.length > 0 && userId.length < 128;
 }
 
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', version: '1.0.0', service: 'x-ads-mcp-x402-oss' });
+});
+
 app.get('/api/cmc/projects', (req, res) => {
   const { category = 'stablecoin', limit = 10 } = req.query;
   const mock = [
@@ -191,5 +195,5 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.9 listening on ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v1.0 listening on ${PORT}`);
 });
