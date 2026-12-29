@@ -29,17 +29,23 @@ function validateUserId(userId) {
 }
 
 function efficiencyScore(objective, cpm, cpc) {
-  // Lower cost metrics = higher efficiency (0-100)
-  const base = objective === 'REACH' ? 90 - (cpm || 6.5) * 2 :
-               objective === 'VIDEO_VIEWS' ? 80 - (cpm || 8.5) * 1.5 :
-               objective === 'WEBSITE_CLICKS' ? 70 - (cpc || 1.2) * 10 : 60;
+  const base = objective === 'REACH' ? 92 - (cpm || 6.5) * 2.2 :
+               objective === 'VIDEO_VIEWS' ? 82 - (cpm || 8.5) * 1.6 :
+               objective === 'ENGAGEMENTS' ? 75 - (cpm || 9.5) * 1.4 :
+               objective === 'WEBSITE_CLICKS' ? 68 - (cpc || 1.2) * 12 : 55;
   return Math.max(0, Math.min(100, Math.round(base)));
+}
+
+function recommendedObjective(budget) {
+  if (budget < 2000) return 'REACH';
+  if (budget < 10000) return 'VIDEO_VIEWS';
+  return 'WEBSITE_CLICKS';
 }
 
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: '1.5.0',
+    version: '1.6.0',
     service: 'x-ads-mcp-x402-oss',
     uptime: process.uptime(),
     mcpLive: !!process.env.X_ADS_ACCESS_TOKEN
@@ -103,6 +109,7 @@ app.post('/api/buy-ads', async (req, res) => {
 
   store.debit(userId, amountUSD + fee);
   const mcpResult = await createMcpDraft({ userId, amountUSD, objective, pixelId, decision });
+  const rec = recommendedObjective(amountUSD);
 
   res.json({
     success: true,
@@ -111,7 +118,7 @@ app.post('/api/buy-ads', async (req, res) => {
     contentDecision: decision,
     mcp: mcpResult,
     permissionless: true,
-    efficiencyHint: objective === 'REACH' || objective === 'VIDEO_VIEWS' ? 'Lower-cost objective selected for affordability' : 'Consider REACH for lower CPM if awareness is primary',
+    efficiencyHint: objective === rec ? 'Optimal affordable objective selected' : `Consider ${rec} for better media value on this budget`,
     note: 'Draft created PAUSED. Activate only after review. Pixel recommended for conversions.'
   });
 });
@@ -161,12 +168,14 @@ app.post('/api/roi', (req, res) => {
   const conversions = clicks * conversionRate;
   const revenue = conversions * aov;
   const score = efficiencyScore(objective, null, cpc);
+  const rec = recommendedObjective(spend);
   res.json({
     estimatedConversions: Math.round(conversions),
     estimatedRevenue: Math.round(revenue),
     roas: Number((revenue / spend).toFixed(2)),
     efficiencyScore: score,
-    affordableHint: score > 75 ? 'Strong cost efficiency' : 'Consider lower-CPM objectives (REACH) for better media value'
+    recommendedObjective: rec,
+    affordableHint: score > 80 ? 'Excellent cost efficiency' : `Switch to ${rec} for better media value`
   });
 });
 
@@ -185,6 +194,7 @@ app.post('/api/backtest', (req, res) => {
   const clicks = bench.cpc ? budget / bench.cpc : impressions * 0.01;
   const conversions = clicks * (bench.cvr || 0.015);
   const score = efficiencyScore(objective, bench.cpm, bench.cpc);
+  const rec = recommendedObjective(budget);
   res.json({
     budget,
     objective,
@@ -193,7 +203,8 @@ app.post('/api/backtest', (req, res) => {
     estimatedConversions: Math.round(conversions),
     estimatedCPA: conversions > 0 ? Number((budget / conversions).toFixed(2)) : null,
     efficiencyScore: score,
-    affordableHint: score > 75 ? 'Good media efficiency for the budget' : 'Lower-cost objective recommended for affordability',
+    recommendedObjective: rec,
+    affordableHint: score > 80 ? 'Strong media efficiency' : `Consider ${rec} for more affordable outcomes`,
     notes: 'Based on 2026 open-market averages. Combine with 25% buffer and content checks.'
   });
 });
@@ -221,7 +232,7 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v1.5 listening on ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v1.6 listening on ${PORT}`);
   console.log(`Health: http://localhost:${PORT}/health`);
   console.log(`UI: http://localhost:${PORT}/`);
   console.log(`MCP live mode: ${!!process.env.X_ADS_ACCESS_TOKEN}`);
