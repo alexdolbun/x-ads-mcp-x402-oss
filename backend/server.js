@@ -24,7 +24,6 @@ const FX_RATES = {
 
 const store = { balances: {}, turnovers: {}, users: {}, batches: [] };
 
-// Open-market benchmarks (2026 averages, stubs)
 const BENCHMARKS = {
   REACH: { cpm: 6.5 },
   WEBSITE_CLICKS: { cpm: 11, cpc: 1.2 },
@@ -32,6 +31,29 @@ const BENCHMARKS = {
   VIDEO_VIEWS: { cpm: 8.5, cpv: 0.03 },
   ENGAGEMENTS: { cpm: 9.5, cpe: 0.4 }
 };
+
+// Absolute prohibited keywords (CSAM, illegal, etc.) — stub list
+const ABSOLUTE_PROHIBITED = ['child sexual', 'csam', 'minor sex', 'underage sex', 'cp', 'illegal drugs sale', 'weapon sale private'];
+
+function contentDecisionModel(prompt = '', creativeDesc = '') {
+  const text = (prompt + ' ' + creativeDesc).toLowerCase();
+  for (const term of ABSOLUTE_PROHIBITED) {
+    if (text.includes(term)) {
+      return { allowed: false, reason: 'Absolute prohibition: illegal / CSAM-related content detected. Campaign blocked.', category: 'prohibited' };
+    }
+  }
+  // Restricted category stubs
+  if (text.includes('casino') || text.includes('gambling') || text.includes('prediction market')) {
+    return { allowed: true, reason: 'Restricted category (gambling). Requires X pre-authorization, local license, age gating, and geo compliance. User confirms responsibility.', category: 'restricted-gambling' };
+  }
+  if (text.includes('crypto') || text.includes('fintech') || text.includes('neobank') || text.includes('defi')) {
+    return { allowed: true, reason: 'Restricted category (financial/crypto). Requires X certification and local licenses for product ads. Educational content often allowed.', category: 'restricted-crypto' };
+  }
+  if (text.includes('adult') || text.includes('lingerie') || text.includes('sex')) {
+    return { allowed: true, reason: 'Adult commercial. Only non-prohibited 18+ products allowed (e.g. education, lingerie). Explicit sexual content prohibited for ads.', category: 'restricted-adult' };
+  }
+  return { allowed: true, reason: 'General category. Standard best practices apply.', category: 'general' };
+}
 
 async function convertToUSD(amount, currency) {
   const rate = FX_RATES[currency.toUpperCase()] || 1;
@@ -57,22 +79,31 @@ app.post('/api/topup', async (req, res) => {
   const { usd, rate } = await convertToUSD(amount, currency);
   store.balances[userId] = getBalance(userId) + usd;
   store.turnovers[userId] = (store.turnovers[userId] || 0) + usd;
-  res.json({ success: true, creditedUSD: usd, balanceUSD: store.balances[userId], original: { amount, currency, rate } });
+  res.json({ success: true, creditedUSD: usd, balanceUSD: store.balances[userId], original: { amount, currency, rate }, note: 'Top-up accepted. Sufficient balance enables permissionless draft after content checks.' });
 });
 
 app.post('/api/buy-ads', async (req, res) => {
-  const { userId, amountUSD, objective = 'WEBSITE_CONVERSIONS', pixelId } = req.body;
+  const { userId, amountUSD, campaignPrompt = '', creativeDesc = '', objective = 'WEBSITE_CONVERSIONS', pixelId } = req.body;
   if (!userId || !amountUSD || amountUSD < CONFIG.MIN_CAMPAIGN_USD) return res.status(400).json({ error: `Min $${CONFIG.MIN_CAMPAIGN_USD}` });
+
+  const decision = contentDecisionModel(campaignPrompt, creativeDesc);
+  if (!decision.allowed) {
+    return res.status(403).json({ error: decision.reason, category: decision.category });
+  }
+
   const balance = getBalance(userId);
   const required = amountUSD * (1 + CONFIG.BUFFER_PERCENT);
   const fee = shouldApplyFee(userId) ? amountUSD * CONFIG.FEE_PERCENTAGE : 0;
-  if (balance < required + fee) return res.status(402).json({ error: 'Insufficient incl. buffer', requiredWithBuffer: required + fee, balance });
+  if (balance < required + fee) return res.status(402).json({ error: 'Insufficient incl. buffer. Top up more stablecoins.', requiredWithBuffer: required + fee, balance });
+
   store.balances[userId] -= (amountUSD + fee);
   res.json({
     success: true,
     balanceAfter: store.balances[userId],
     feeApplied: fee,
-    mcp: { status: 'draft_created', objective, message: 'PAUSED. Activate after review. Pixel recommended.', pixelRecommended: !pixelId && objective.includes('CONVERSION') }
+    contentDecision: decision,
+    mcp: { status: 'draft_created', objective, message: 'PAUSED. Activate after review. Content checks passed. Pixel recommended.', pixelRecommended: !pixelId && objective.includes('CONVERSION') },
+    permissionless: true
   });
 });
 
@@ -82,12 +113,14 @@ app.post('/api/batch-buy-ads', async (req, res) => {
   for (const c of campaigns) {
     const amt = c.amountUSD || 0;
     if (amt < CONFIG.MIN_CAMPAIGN_USD) continue;
+    const decision = contentDecisionModel(c.prompt || '', c.creative || '');
+    if (!decision.allowed) { results.push({ error: decision.reason, amount: amt }); continue; }
     const balance = getBalance(userId);
     const required = amt * (1 + CONFIG.BUFFER_PERCENT);
     const fee = shouldApplyFee(userId) ? amt * CONFIG.FEE_PERCENTAGE : 0;
     if (balance < required + fee) { results.push({ error: 'Insufficient', amount: amt }); continue; }
     store.balances[userId] -= (amt + fee);
-    results.push({ status: 'draft_created', amountUSD: amt, fee });
+    results.push({ status: 'draft_created', amountUSD: amt, fee, contentDecision: decision });
   }
   res.json({ success: true, results, balanceAfter: getBalance(userId) });
 });
@@ -100,7 +133,7 @@ app.post('/api/roi', (req, res) => {
 });
 
 app.post('/api/backtest', (req, res) => {
-  const { budget, objective = 'WEBSITE_CLICKS', industry = 'general' } = req.body;
+  const { budget, objective = 'WEBSITE_CLICKS' } = req.body;
   const bench = BENCHMARKS[objective] || BENCHMARKS.WEBSITE_CLICKS;
   const impressions = budget / (bench.cpm / 1000);
   const clicks = bench.cpc ? budget / bench.cpc : impressions * 0.01;
@@ -112,8 +145,7 @@ app.post('/api/backtest', (req, res) => {
     estimatedClicks: Math.round(clicks),
     estimatedConversions: Math.round(conversions),
     estimatedCPA: conversions > 0 ? Number((budget / conversions).toFixed(2)) : null,
-    notes: 'Stub based on 2026 open-market averages. Use with buffer. Refine with real campaign data.',
-    packagesNote: '$1k ≈ 100k–200k impressions (reach); $100k ≈ 10M+ impressions depending on CPM.'
+    notes: 'Stub based on 2026 open-market averages. Use with buffer and content checks.'
   });
 });
 
@@ -133,5 +165,5 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.6 on ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v0.7 on ${PORT}`);
 });

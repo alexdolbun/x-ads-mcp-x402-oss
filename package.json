@@ -1,7 +1,7 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "0.6.0",
-  "description": "OSS framework for X Ads MCP with x402, buffers, multi-currency, CMC, conversion best practices, budget backtests",
+  "version": "0.7.0",
+  "description": "OSS framework for X Ads MCP with x402, buffers, multi-currency, CMC, conversion best practices, content safety decision models, permissionless launch",
   "main": "backend/server.js",
   "scripts": { "start": "node backend/server.js" },
   "dependencies": {
