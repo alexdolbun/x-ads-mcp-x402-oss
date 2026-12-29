@@ -14,32 +14,35 @@ const CONFIG = {
   FEE_PERCENTAGE: Number(process.env.FEE_PERCENTAGE) || 0.001,
   FEE_ADDRESS: process.env.FEE_ADDRESS || '0xYourStablecoinAddressHere',
   X_ADS_MCP_URL: process.env.X_ADS_MCP_URL || 'https://ads-api.x.com/mcp',
-  BUFFER_PERCENT: Number(process.env.BUFFER_PERCENT) || 0.25, // 25% extra reserve
+  BUFFER_PERCENT: Number(process.env.BUFFER_PERCENT) || 0.25,
   MIN_CAMPAIGN_USD: Number(process.env.MIN_CAMPAIGN_USD) || 50,
 };
 
-const store = { balances: {}, turnovers: {}, users: {} };
+// Expanded rates for top currencies used by agencies (stub — replace with live ECB/oracle)
+const FX_RATES = {
+  USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, ZCHF: 1.13,
+  CAD: 0.74, AUD: 0.66, JPY: 0.0067, SEK: 0.096, NOK: 0.094,
+  DKK: 0.145, PLN: 0.25, CZK: 0.043, HUF: 0.0027, MXN: 0.050,
+  BRL: 0.18, INR: 0.012, SGD: 0.75, HKD: 0.13, KRW: 0.00072,
+  USDC: 1, USDT: 1, EURC: 1.08
+};
 
-// ── FX / Liquidity stubs (best-practice placeholders) ──
+const store = { balances: {}, turnovers: {}, users: {}, batches: [] };
+
 async function checkStablecoinLiquidity(currency, amount, chain) {
-  // TODO: Query on-chain liquidity or oracle (e.g. via x402 FX tools or Chainlink)
-  // Return { healthy: true, slippageEstimate: 0.001, pegDeviation: 0.0005 }
-  return { healthy: true, slippageEstimate: 0.002, pegDeviation: 0.001, note: 'Stub — integrate real liquidity check' };
+  return { healthy: true, slippageEstimate: 0.002, pegDeviation: 0.001, note: 'Stub' };
 }
 
 async function convertToUSD(amount, currency) {
-  // Stub using approximate rates; replace with ECB or live FX
-  const rates = { USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, ZCHF: 1.13, USDC: 1, USDT: 1 };
-  const rate = rates[currency] || 1;
+  const rate = FX_RATES[currency.toUpperCase()] || 1;
   return { usd: amount * rate, rate, source: 'stub-ECB-style' };
 }
 
 function getBalance(userId) { return store.balances[userId] || 0; }
 function shouldApplyFee(userId) { return (store.turnovers[userId] || 0) > CONFIG.FEE_THRESHOLD_USD; }
 
-// ── Routes ──
 app.post('/api/topup', async (req, res) => {
-  const { userId, amount, currency = 'USDC', chain = 'base' } = req.body;
+  const { userId, amount, currency = 'USDC', chain = 'base', agencyId } = req.body;
   if (!userId || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid input' });
 
   const liquidity = await checkStablecoinLiquidity(currency, amount, chain);
@@ -52,17 +55,18 @@ app.post('/api/topup', async (req, res) => {
   res.json({
     success: true,
     creditedUSD: usd,
-    rate,
+    original: { amount, currency, rate },
     balanceUSD: store.balances[userId],
     liquidity,
-    message: 'Top-up accepted after liquidity & FX checks. Buffer will be enforced on campaign spend.',
+    agencyId,
+    message: 'Top-up accepted. Buffer enforced on all spends. Suitable for Ireland/UK agency multi-currency flows.',
   });
 });
 
 app.post('/api/buy-ads', async (req, res) => {
-  const { userId, amountUSD, campaignPrompt, objective = 'WEBSITE_CONVERSIONS', pixelId, batch = false } = req.body;
+  const { userId, amountUSD, campaignPrompt, objective = 'WEBSITE_CONVERSIONS', pixelId, batchId } = req.body;
   if (!userId || !amountUSD || amountUSD < CONFIG.MIN_CAMPAIGN_USD) {
-    return res.status(400).json({ error: `Minimum campaign size $${CONFIG.MIN_CAMPAIGN_USD}` });
+    return res.status(400).json({ error: `Minimum $${CONFIG.MIN_CAMPAIGN_USD}` });
   }
 
   const balance = getBalance(userId);
@@ -71,101 +75,108 @@ app.post('/api/buy-ads', async (req, res) => {
   const totalRequired = required + fee;
 
   if (balance < totalRequired) {
-    return res.status(402).json({
-      error: 'Insufficient balance including buffer',
-      requiredWithBuffer: totalRequired,
-      currentBalance: balance,
-      bufferPercent: CONFIG.BUFFER_PERCENT,
-      fee,
-    });
+    return res.status(402).json({ error: 'Insufficient balance including buffer', requiredWithBuffer: totalRequired, balance });
   }
-
-  // Guardrail: recommend pixel for conversion objectives
-  const pixelWarning = (objective.includes('CONVERSION') || objective.includes('SALES')) && !pixelId
-    ? 'X Pixel strongly recommended for conversion optimization. See /api/pixel-snippet'
-    : null;
 
   store.balances[userId] = balance - (amountUSD + fee);
 
-  const mcpResult = {
+  const result = {
     status: 'draft_created',
     objective,
-    batch,
-    message: 'Campaign(s) created in DRAFT. Nothing spends until you explicitly activate via MCP or Ads Manager.',
-    pixelWarning,
-    activationRequired: true,
+    batchId,
+    message: 'Created PAUSED. Activate explicitly via MCP (activate_campaign / activate_line_item).',
+    pixelRecommended: !pixelId && objective.includes('CONVERSION'),
+    bufferReserved: amountUSD * CONFIG.BUFFER_PERCENT,
   };
+
+  res.json({ success: true, balanceAfter: store.balances[userId], feeApplied: fee, mcp: result });
+});
+
+// New: Batch drafting for agencies
+app.post('/api/batch-buy-ads', async (req, res) => {
+  const { userId, campaigns = [], agencyId } = req.body; // campaigns: [{amountUSD, prompt, objective, pixelId}]
+  if (!Array.isArray(campaigns) || campaigns.length === 0) return res.status(400).json({ error: 'campaigns array required' });
+
+  let totalUSD = 0;
+  const results = [];
+  for (const c of campaigns) {
+    const amt = c.amountUSD || 0;
+    if (amt < CONFIG.MIN_CAMPAIGN_USD) continue;
+    totalUSD += amt;
+    // Reuse single logic (simplified)
+    const balance = getBalance(userId);
+    const required = amt * (1 + CONFIG.BUFFER_PERCENT);
+    const fee = shouldApplyFee(userId) ? amt * CONFIG.FEE_PERCENTAGE : 0;
+    if (balance < required + fee) {
+      results.push({ error: 'Insufficient for this item', amount: amt });
+      continue;
+    }
+    store.balances[userId] -= (amt + fee);
+    results.push({
+      status: 'draft_created',
+      amountUSD: amt,
+      objective: c.objective || 'WEBSITE_CONVERSIONS',
+      fee: fee,
+      note: 'PAUSED — review before activation',
+    });
+  }
+
+  store.batches.push({ userId, agencyId, results, timestamp: new Date().toISOString() });
 
   res.json({
     success: true,
-    balanceAfter: store.balances[userId],
-    feeApplied: fee,
-    bufferReserved: amountUSD * CONFIG.BUFFER_PERCENT,
-    mcp: mcpResult,
+    totalProcessed: results.length,
+    totalUSD,
+    balanceAfter: getBalance(userId),
+    results,
+    message: 'Batch drafts created. Ideal for multi-market Ireland/UK agency workflows.',
   });
 });
 
 app.post('/api/roi', (req, res) => {
-  const { spend, cpc, conversionRate, aov, objective = 'CPC' } = req.body;
-  // Simple ROI calculator for different scenarios
-  let estimatedConversions = 0;
-  let estimatedRevenue = 0;
-  let cpa = null;
-  let roas = null;
-
-  if (objective === 'CPC' || objective === 'WEBSITE_CLICKS') {
-    const clicks = spend / (cpc || 1.5);
-    estimatedConversions = clicks * (conversionRate || 0.02);
-  } else if (objective === 'CPM') {
-    const impressions = (spend / 5) * 1000; // rough $5 CPM
-    estimatedConversions = impressions * (conversionRate || 0.001);
+  const { spend, cpc = 1.5, conversionRate = 0.02, aov = 80, objective = 'CPC' } = req.body;
+  let conversions = 0;
+  if (objective.includes('CPC') || objective.includes('CLICK')) {
+    conversions = (spend / cpc) * conversionRate;
+  } else if (objective.includes('CPM') || objective.includes('REACH')) {
+    const imps = (spend / 5) * 1000;
+    conversions = imps * (conversionRate / 10);
   } else {
-    // Target CPA / Purchase
-    estimatedConversions = spend / (cpc || 25); // treat cpc as target CPA
+    conversions = spend / (cpc || 25);
   }
-
-  estimatedRevenue = estimatedConversions * (aov || 80);
-  cpa = estimatedConversions > 0 ? spend / estimatedConversions : null;
-  roas = spend > 0 ? estimatedRevenue / spend : null;
+  const revenue = conversions * aov;
+  const cpa = conversions > 0 ? spend / conversions : null;
+  const roas = spend > 0 ? revenue / spend : null;
 
   res.json({
-    estimatedConversions: Math.round(estimatedConversions),
-    estimatedRevenue: Math.round(estimatedRevenue),
-    cpa: cpa ? cpa.toFixed(2) : null,
-    roas: roas ? roas.toFixed(2) : null,
-    recommendation: roas > 2 ? 'Strong potential' : 'Review targeting or creative',
-    note: 'Estimates only. Real results depend on auction, creative quality, and pixel data.',
+    estimatedConversions: Math.round(conversions),
+    estimatedRevenue: Math.round(revenue),
+    cpa: cpa ? Number(cpa.toFixed(2)) : null,
+    roas: roas ? Number(roas.toFixed(2)) : null,
+    recommendation: roas > 2 ? 'Strong' : 'Optimize targeting/creative',
   });
 });
 
 app.get('/api/pixel-snippet', (req, res) => {
   const { pixelId = 'YOUR_PIXEL_ID' } = req.query;
   const baseCode = `<!-- X Pixel Base Code -->\n<script>\n!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');\ntwq('config','${pixelId}');\n</script>`;
-  res.json({
-    pixelId,
-    baseCode,
-    instructions: 'Place base code in <head> of all pages. Create events in Events Manager for Purchase, Lead, etc. Use Conversion API for server-side reliability.',
-    docs: 'https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites',
-  });
+  res.json({ pixelId, baseCode, docs: 'https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites' });
 });
 
 app.get('/api/balance/:userId', (req, res) => {
-  const { userId } = req.params;
-  const bal = getBalance(userId);
+  const bal = getBalance(req.params.userId);
   res.json({
-    userId,
     balanceUSD: bal,
     availableForSpend: Math.max(0, bal / (1 + CONFIG.BUFFER_PERCENT)),
     bufferPercent: CONFIG.BUFFER_PERCENT,
-    feeApplies: shouldApplyFee(userId),
+    feeApplies: shouldApplyFee(req.params.userId),
   });
 });
 
 app.post('/api/email-webhook', (req, res) => {
-  // Extended stub for bot pipeline
-  res.json({ received: true, note: 'Parse intent and route to /api/topup or /api/buy-ads. Buffer & FX checks apply automatically.' });
+  res.json({ received: true, note: 'Bot pipeline ready for alexdolbun@mail.grokbot.com / cto@unicornsmap.com. Route to topup or batch-buy-ads.' });
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.3 on port ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v0.4 listening on ${PORT}`);
 });

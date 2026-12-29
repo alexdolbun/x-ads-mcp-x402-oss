@@ -1,11 +1,9 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "0.3.0",
-  "description": "OSS framework for X Ads MCP with x402, buffers, FX checks, pixel & ROI",
+  "version": "0.4.0",
+  "description": "OSS framework for X Ads MCP with x402, buffers, multi-currency FX, batch drafting for agencies",
   "main": "backend/server.js",
-  "scripts": {
-    "start": "node backend/server.js"
-  },
+  "scripts": { "start": "node backend/server.js" },
   "dependencies": {
     "express": "^4.19.2",
     "body-parser": "^1.20.2",

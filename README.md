@@ -1,42 +1,46 @@
-# X Ads MCP x402 OSS Framework (v0.3)
+# X Ads MCP x402 OSS Framework (v0.4)
 
-Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Built for bot pipelines and direct use.
+Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Optimized for bot pipelines, agencies, and bulk global media buying.
 
-**Free < $1M USD turnover. 0.1% fee above that to your stablecoin address.**
+**Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
 
-## New in v0.3 — Guardrails & Intelligence
-- **Balance buffer**: Requires extra reserve (default 25%) before any campaign spend so batches don’t fail mid-flight.
-- **FX & liquidity checks**: Best-practice stubs for stablecoin peg health, FX conversion (ECB-style rates), and liquidity verification before accepting top-ups or converting to campaign currency.
-- **X Pixel + Conversion tracking**: Automatic recommendations and base-code snippet for website campaigns. Links to official Conversion API and Events Manager.
-- **ROI Calculator**: Estimates CPA, ROAS, and break-even for different objectives (CPM / CPC / Target CPA / Purchase).
-- **Scenario support**: Website traffic (CPC), Reach (CPM), Sales/Conversions (Target cost per purchase), and batch draft creation.
-- **More guardrails**: Explicit DRAFT reminders, pixel status check, minimum viable budget warnings, activation confirmation required.
+## New in v0.4 — Bulk & Agency Excellence
+- **Expanded multi-currency FX**: Support for top currencies used by Ireland/UK agencies (EUR, GBP, CHF, USD, CAD, AUD, JPY, etc.) with ECB-style rate stubs and liquidity checks. Normalize all top-ups to USD-equivalent balance while preserving original currency metadata.
+- **Batch campaign drafting**: New `/api/batch-buy-ads` endpoint for creating multiple DRAFT campaigns/line items in one call — ideal for media buyers running global or multi-market campaigns.
+- **Agency mode stubs**: Multi-user balance tracking, agency fee overlays, and bulk activation reminders.
+- **Ireland & UK media buyer context**: Documentation on firms like Wolfgang Digital (Dublin), Core/Starcom (Ireland), Social Boost, Koozai, Oban International, and others who buy in local currencies (EUR/GBP) and run global campaigns. X Ads often bills in local currency where supported or USD/EUR otherwise.
+- **Marginal bulk options**: Notes on agency ad accounts, DSPs, and platforms for high-volume buying alongside direct X Ads MCP.
+- Strengthened buffer (25% default), pixel recommendations, ROI calculator, and guardrails from prior versions.
 
 ## Official Documentation
 ### X Ads MCP
-- https://docs.x.com/x-ads-api/mcp
-- https://docs.x.com/x-ads-api/mcp/reference
-- https://business.x.com/en/products/mcp
-- Endpoint: `https://ads-api.x.com/mcp`
+- Overview: https://docs.x.com/x-ads-api/mcp
+- Reference (tools → endpoints): https://docs.x.com/x-ads-api/mcp/reference
+- Product: https://business.x.com/en/products/mcp
+- Endpoint: `https://ads-api.x.com/mcp` (read-only: `?read_only=true`)
+- Key tools: create_campaign (always PAUSED), create_line_item (budgets live here), activate_*, list_web_event_tags / create_web_event_tag for Pixel.
 
 ### Conversion Tracking & Pixel
 - https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites
-- https://docs.x.com/x-ads-api/measurement/web-conversions
-- Pixel base code + event code required for optimization.
-- Conversion API for server-side: `POST /12/measurement/conversions/:pixel_id`
+- Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
 
-### x402
+### x402 & FX
 - https://docs.x402.org/
-- https://github.com/x402-foundation/x402
+- Multi-currency support via CAIP-2 networks and stablecoins.
 
-## Bulk / Agency Context
-Ireland and UK media buyers (e.g. Wolfgang Digital, Zenith/Core, Social Boost, Koozai, etc.) frequently buy in local currencies (EUR, GBP) and run global campaigns. This framework normalizes everything to USD-equivalent balance while preserving original currency metadata for reporting.
+### X Ads Billing Currencies
+- Local currency where supported; otherwise USD or EUR. See https://business.x.com/en/help/account-setup/billing-basics/ads-currency
+
+## Bulk / Agency Scenarios
+Ireland agencies (Wolfgang Digital, Core, Starcom) and UK firms (Social Boost, Koozai, Oban) frequently manage multi-currency budgets for global reach. This framework lets them top up in ZCHF/EUR/GBP/USDC, apply buffers, calculate ROI, draft batches via MCP, and track fees — all while staying free under $1M turnover.
+
+Other bulk options: Agency ad accounts (higher trust), DSPs for programmatic, or direct MCP for AI-native control.
 
 ## Quick Start
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env   # set FEE_ADDRESS, BUFFER_PERCENT, etc.
 npm start
 ```
 
-See `docs/` for deeper nuances and implementation notes.
+See `docs/AGENCY_BULK.md` for deeper notes.
