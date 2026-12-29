@@ -1,31 +1,69 @@
 # X Ads MCP x402 OSS Framework
 
-Open-source framework for topping up balances with stablecoins (via x402 protocol) and purchasing/managing X Ads through MCP servers (official or custom).
+Open-source framework enabling anyone to top up balances with stablecoins (ZCHF, USDC, etc.) via the **x402** protocol and then purchase/manage **X Ads** through official or custom MCP servers. Designed for seamless integration into bot pipelines (email triggers) or a simple web interface.
 
-## Key Features
-- **x402 Integration**: Accept top-ups in stablecoins like ZCHF, USDC, etc. on EVM and non-EVM chains using the HTTP 402 payment protocol.
-- **X Ads MCP**: Interface to official X Ads MCP (https://ads-api.x.com/mcp) or any compatible MCP for campaign creation, management, and analytics.
-- **Bot Pipeline Ready**: Triggered via emails to addresses like alexdolbun@mail.grokbot.com, cto@unicornsmap.com, or web interface.
-- **Pricing Model**: Free to use for entities with < $1M USD annual turnover. 0.1% fee on transactions for higher turnover, paid to a designated stablecoin address (EVM or non-EVM).
-- Easy backend + frontend framework for anyone to deploy and customize.
+**Free for entities with < $1M USD annual turnover.** 0.1% fee on transactions above that threshold, paid to a designated stablecoin address (EVM or non-EVM).
 
-## Architecture
-- Backend: Simple Node.js/Express server (extendable to Python/FastAPI).
-- Frontend: Minimal HTML/JS interface for top-up and ad purchase.
-- Payment: x402-compatible endpoints for agentic or human payments.
-- Fee Logic: Tracks user turnover; applies 0.1% if threshold exceeded.
+## Official Documentation & Key URLs
+
+### X Ads MCP
+- Overview & Setup: https://docs.x.com/x-ads-api/mcp
+- Markdown version: https://docs.x.com/x-ads-api/mcp.md
+- API Reference (tool → endpoint mapping): https://docs.x.com/x-ads-api/mcp/reference
+- Product page: https://business.x.com/en/products/mcp
+- **Live endpoint**: `https://ads-api.x.com/mcp`
+- **Read-only endpoint**: `https://ads-api.x.com/mcp?read_only=true`
+
+### x402 Payment Protocol
+- Official docs: https://docs.x402.org/
+- Introduction: https://docs.x402.org/introduction
+- Networks & Tokens: https://docs.x402.org/core-concepts/network-and-token-support
+- Quickstart for Sellers: https://docs.x402.org/getting-started/quickstart-for-sellers
+- GitHub (spec + SDKs): https://github.com/x402-foundation/x402
+
+## Important Nuances of X Ads MCP
+- **~101–104 tools** covering the full campaign lifecycle (accounts, campaigns, line items, analytics, targeting, audiences, creatives/media, conversion tracking, Lead Gen, apps).
+- **Safety first**: All new campaigns and line items are created in **DRAFT / PAUSED** state. Nothing spends until explicitly activated via tool or in X Ads Manager.
+- Budgets, schedules, and pacing live primarily on **line items** (ad groups) in Ads API v12, not on the campaign itself.
+- Authentication: OAuth 2.0 (PKCE S256). Scopes: `ads.read`, `ads.write`, optional `media`, `offline.access` (required for long-lived tokens).
+- No extra API credits needed for MCP usage — you only pay normal ad spend upon activation.
+- Grok Bot has a one-click connector at grok.com/connectors. Other clients (Claude, ChatGPT, Cursor, custom agents) need an X Developer App enrolled in an Ads Project.
+- Media upload limits: ~5 MB images, 15 MB GIFs, 16 MB videos.
+- Token lifetime ~2 hours without `offline.access`.
+- Permissions are scoped to the X user's Ads Manager access (team/agency roles carry over).
+
+## Architecture (v0.2)
+- **Backend** (Express): Config-driven, in-memory store (swap for DB), x402-ready top-up, fee logic, email webhook, MCP proxy stub.
+- **Frontend**: Conversational chat-style UI inspired by the official Grok Bot ad creation flow.
+- **Extensible**: Easy to add real `@x402/express` middleware, MCP client (Streamable HTTP + OAuth), persistent storage, multi-chain fee settlement.
 
 ## Quick Start
-1. Clone the repo.
-2. `npm install`
-3. Configure fee recipient address and turnover tracking in config.
-4. `node backend/server.js`
-5. Open frontend or integrate with your bot email pipeline.
+```bash
+git clone https://github.com/alexdolbun/x-ads-mcp-x402-oss.git
+cd x-ads-mcp-x402-oss
+npm install
+cp .env.example .env   # set FEE_ADDRESS, etc.
+npm start
+```
+Open http://localhost:3000
 
-## License
-MIT - Free and open for all, with the fee structure for high-volume users as described.
+## Bot / Email Pipeline Integration
+Point your bot (or email processor) at `POST /email-webhook`. Expected payload includes instructions from addresses such as:
+- alexdolbun@mail.grokbot.com
+- cto@unicornsmap.com
 
-First iteration - contributions welcome! Integrate with your @bot or MCP setups.
+Parse the email body for top-up or campaign requests and route them accordingly.
 
-See https://docs.x.com/x-ads-api/mcp for official X Ads MCP.
-See x402 protocol for payments (Coinbase/Cloudflare initiative).
+## Pricing Model Implementation
+- Track cumulative turnover per user.
+- If turnover > $1,000,000 USD → apply 0.1% fee on the ad purchase amount.
+- Fee is deducted from balance and (in production) transferred to `FEE_ADDRESS` in the chosen stablecoin.
+
+## Roadmap / Next Iterations
+- Full x402 facilitator integration (exact / upto schemes).
+- Real MCP client with OAuth token management.
+- Database persistence + user accounts.
+- Multi-MCP support (your MCP or any third-party).
+- ZCHF and additional stablecoin routing.
+
+MIT License. Contributions welcome.

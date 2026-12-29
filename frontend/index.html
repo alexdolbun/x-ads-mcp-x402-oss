@@ -1,37 +1,98 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>X Ads MCP x402 Top-up</title>
-  <style> body { font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; } </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X Ads MCP x402 — Top up & Launch</title>
+  <style>
+    :root { --bg: #000; --card: #111; --text: #fff; --accent: #1d9bf0; --muted: #71767b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .container { max-width: 720px; margin: 0 auto; padding: 24px 16px 80px; }
+    h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); margin-bottom: 32px; }
+    .chat { background: var(--card); border-radius: 16px; padding: 16px; min-height: 280px; margin-bottom: 16px; }
+    .msg { margin: 12px 0; padding: 12px 16px; border-radius: 12px; max-width: 85%; }
+    .msg.user { background: #1a1a1a; margin-left: auto; }
+    .msg.bot { background: #0a0a0a; border: 1px solid #222; }
+    .input-row { display: flex; gap: 8px; }
+    input, select, button { padding: 12px 16px; border-radius: 999px; border: 1px solid #333; background: #111; color: #fff; font-size: 15px; }
+    input { flex: 1; }
+    button { background: var(--accent); border: none; cursor: pointer; font-weight: 600; }
+    button:hover { opacity: 0.9; }
+    .status { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  </style>
 </head>
 <body>
-  <h1>Top up with Stablecoins (x402)</h1>
-  <p>Support ZCHF, USDC, and more. Then buy X Ads via MCP.</p>
-  <form id="topup">
-    <input type="text" id="user" placeholder="User ID / Email" required><br>
-    <input type="number" id="amount" placeholder="Amount" required><br>
-    <select id="currency">
-      <option>ZCHF</option>
-      <option>USDC</option>
-      <option>USDT</option>
-    </select>
-    <button type="submit">Top up via x402</button>
-  </form>
-  <div id="status"></div>
+  <div class="container">
+    <h1>Run your X Ads from any agent</h1>
+    <p class="subtitle">Top up with stablecoins (ZCHF, USDC…) via x402, then create draft campaigns through X Ads MCP.</p>
+
+    <div class="chat" id="chat">
+      <div class="msg bot">Hey — top up your balance or tell me what campaign you want to draft. Nothing spends until you explicitly activate it.</div>
+    </div>
+
+    <form id="form" class="input-row">
+      <input id="prompt" placeholder="e.g. Top up 100 ZCHF or Create a coffee bar campaign for baristabar.com" required>
+      <button type="submit">Send</button>
+    </form>
+    <div class="status" id="status"></div>
+  </div>
+
   <script>
-    document.getElementById('topup').onsubmit = async (e) => {
+    const chat = document.getElementById('chat');
+    const form = document.getElementById('form');
+    const promptEl = document.getElementById('prompt');
+    const statusEl = document.getElementById('status');
+
+    function addMsg(text, role = 'bot') {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    form.onsubmit = async (e) => {
       e.preventDefault();
-      const res = await fetch('/topup', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          userId: document.getElementById('user').value,
-          amount: parseFloat(document.getElementById('amount').value),
-          currency: document.getElementById('currency').value
-        })
-      });
-      const data = await res.json();
-      document.getElementById('status').innerText = JSON.stringify(data);
+      const text = promptEl.value.trim();
+      if (!text) return;
+      addMsg(text, 'user');
+      promptEl.value = '';
+      statusEl.textContent = 'Processing…';
+
+      // Very simple client-side routing for demo
+      const lower = text.toLowerCase();
+      const userId = 'demo-user'; // In real use: derive from auth / email
+
+      try {
+        if (lower.includes('top') || lower.includes('balance') || /\d+/.test(lower)) {
+          const amount = parseFloat(text.match(/\d+(\.\d+)?/)?.[0] || 50);
+          const res = await fetch('/api/topup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, amount, currency: 'USDC' })
+          });
+          const data = await res.json();
+          addMsg(`Top-up recorded: +$${amount}. New balance: $${data.balance.toFixed(2)}`);
+        } else {
+          const amount = 50; // demo default
+          const res = await fetch('/api/buy-ads', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, amount, campaignPrompt: text })
+          });
+          const data = await res.json();
+          if (data.success) {
+            addMsg(`Draft campaign requested. Fee applied: $${data.feeApplied.toFixed(2)}. Balance remaining: $${data.balanceAfter.toFixed(2)}. ${data.mcp.message}`);
+          } else {
+            addMsg(data.error || 'Could not process request');
+          }
+        }
+      } catch (err) {
+        addMsg('Error contacting server. Check console.');
+      }
+      statusEl.textContent = '';
     };
   </script>
 </body>
