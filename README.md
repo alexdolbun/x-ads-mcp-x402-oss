@@ -1,28 +1,36 @@
-# X Ads MCP x402 OSS Framework (v0.9)
+# X Ads MCP x402 OSS Framework (v1.0)
 
-Production-oriented open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and running compliant, conversion-optimized X Ads campaigns via the official MCP. Built for bot pipelines, agencies, bulk global media buying, and high-commercial verticals with strong safety guardrails.
+Working open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and drafting compliant X Ads campaigns. Local features (top-up, balance, content checks, ROI, backtest, Pixel snippet, batch drafts) are fully operational.
 
 **Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
 
-## New in v0.9 — Stronger Decision Models & Permissionless Launch
-- Multi-pass content decision model: absolute blocks for CSAM/illegal, restricted handling for crypto/fintech/neobanks, licensed casino/prediction/skills-based, and commercially allowed 18+ adult products.
-- Permissionless launch: sufficient stablecoin top-up (covering spend + 25% buffer + fee) + passed checks enables draft creation. Activation remains explicit.
-- Enhanced best practices by marginality (high-margin SaaS/fintech → awareness).
-- Budget packages & realistic backtests ($1k / $100k etc. with 2026 open-market CPM/CPC).
-- MCP formats: objectives, goals (WEBSITE_CONVERSIONS requires Pixel), placements, bid strategies.
-- Pixel + Conversion API guidance and ROI calculators retained and strengthened.
+## What works right now
+- Stablecoin top-up with FX normalization and 25% buffer enforcement.
+- Multi-pass content decision model (absolute blocks for CSAM/illegal; restricted categories flagged).
+- Permissionless draft creation once balance covers spend + buffer + fee.
+- ROI calculator and budget backtests using 2026 open-market benchmarks.
+- Pixel base-code endpoint.
+- Simple web UI that talks to the APIs.
+- Email webhook stub for bot pipeline.
 
-## Official Docs
-- MCP: https://docs.x.com/x-ads-api/mcp | https://docs.x.com/x-ads-api/mcp/reference
-- Endpoint: https://ads-api.x.com/mcp
-- Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
-- Policies: gambling, financial/crypto, adult, child safety (linked in docs/)
+Real MCP calls (OAuth to `https://ads-api.x.com/mcp`) and on-chain x402 settlement remain extension points (see `backend/mcpClient.js`).
 
 ## Quick Start
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env   # optional
 npm start
 ```
+Open http://localhost:3000
 
-See `docs/CONTENT_SAFETY.md`, `docs/BEST_PRACTICES_CONVERSION.md`, `docs/BUDGET_PACKAGES.md`, `docs/MCP_FORMATS.md`.
+## Key Endpoints
+- `GET /health`
+- `POST /api/topup`
+- `POST /api/buy-ads`
+- `POST /api/batch-buy-ads`
+- `POST /api/roi`
+- `POST /api/backtest`
+- `GET /api/pixel-snippet`
+- `GET /api/balance/:userId`
+
+See `docs/` for policies, best practices, and MCP formats.
