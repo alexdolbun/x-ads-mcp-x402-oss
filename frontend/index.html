@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>X Ads MCP x402 Top-up</title>
+  <style> body { font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; } </style>
+</head>
+<body>
+  <h1>Top up with Stablecoins (x402)</h1>
+  <p>Support ZCHF, USDC, and more. Then buy X Ads via MCP.</p>
+  <form id="topup">
+    <input type="text" id="user" placeholder="User ID / Email" required><br>
+    <input type="number" id="amount" placeholder="Amount" required><br>
+    <select id="currency">
+      <option>ZCHF</option>
+      <option>USDC</option>
+      <option>USDT</option>
+    </select>
+    <button type="submit">Top up via x402</button>
+  </form>
+  <div id="status"></div>
+  <script>
+    document.getElementById('topup').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch('/topup', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          userId: document.getElementById('user').value,
+          amount: parseFloat(document.getElementById('amount').value),
+          currency: document.getElementById('currency').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('status').innerText = JSON.stringify(data);
+    };
+  </script>
+</body>
+</html>
