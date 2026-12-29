@@ -16,15 +16,22 @@ const CONFIG = {
   X_ADS_MCP_URL: process.env.X_ADS_MCP_URL || 'https://ads-api.x.com/mcp',
   BUFFER_PERCENT: Number(process.env.BUFFER_PERCENT) || 0.25,
   MIN_CAMPAIGN_USD: Number(process.env.MIN_CAMPAIGN_USD) || 50,
-  CMC_API_KEY: process.env.CMC_API_KEY || '', // optional for higher limits
 };
 
 const FX_RATES = {
-  USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, ZCHF: 1.13,
-  CAD: 0.74, AUD: 0.66, JPY: 0.0067, USDC: 1, USDT: 1, EURC: 1.08
+  USD: 1, EUR: 1.08, GBP: 1.27, CHF: 1.13, ZCHF: 1.13, USDC: 1, USDT: 1, EURC: 1.08
 };
 
 const store = { balances: {}, turnovers: {}, users: {}, batches: [] };
+
+// Open-market benchmarks (2026 averages, stubs)
+const BENCHMARKS = {
+  REACH: { cpm: 6.5 },
+  WEBSITE_CLICKS: { cpm: 11, cpc: 1.2 },
+  WEBSITE_CONVERSIONS: { cpm: 15, cpc: 2.5, cvr: 0.02 },
+  VIDEO_VIEWS: { cpm: 8.5, cpv: 0.03 },
+  ENGAGEMENTS: { cpm: 9.5, cpe: 0.4 }
+};
 
 async function convertToUSD(amount, currency) {
   const rate = FX_RATES[currency.toUpperCase()] || 1;
@@ -34,79 +41,43 @@ async function convertToUSD(amount, currency) {
 function getBalance(userId) { return store.balances[userId] || 0; }
 function shouldApplyFee(userId) { return (store.turnovers[userId] || 0) > CONFIG.FEE_THRESHOLD_USD; }
 
-// ── CMC stub (keyless public endpoints preferred) ──
-app.get('/api/cmc/projects', async (req, res) => {
+app.get('/api/cmc/projects', (req, res) => {
   const { category = 'stablecoin', limit = 10 } = req.query;
-  // Stub: in production call https://pro-api.coinmarketcap.com/public-api/v1/cryptocurrency/listings/latest
-  // or /v1/cryptocurrency/categories with filters. Example mock data:
-  const mockProjects = [
-    { id: 1, name: 'USD Coin', symbol: 'USDC', category: 'stablecoin', market_cap: 35000000000, suitable_for_ads: true },
-    { id: 2, name: 'Tether', symbol: 'USDT', category: 'stablecoin', market_cap: 120000000000, suitable_for_ads: true },
-    { id: 3, name: 'Euro Coin', symbol: 'EURC', category: 'stablecoin', market_cap: 500000000, suitable_for_ads: true },
-    { id: 4, name: 'Swiss Franc Stablecoin', symbol: 'ZCHF', category: 'stablecoin', market_cap: 100000000, suitable_for_ads: true },
-    { id: 5, name: 'Example DePIN Project', symbol: 'DEPI', category: 'depin', market_cap: 200000000, suitable_for_ads: true }
+  const mock = [
+    { id: 1, name: 'USD Coin', symbol: 'USDC', category: 'stablecoin', suitable_for_ads: true },
+    { id: 2, name: 'Tether', symbol: 'USDT', category: 'stablecoin', suitable_for_ads: true },
+    { id: 3, name: 'ZCHF', symbol: 'ZCHF', category: 'stablecoin', suitable_for_ads: true }
   ].slice(0, Number(limit));
-
-  res.json({
-    source: 'stub-cmc-keyless',
-    category,
-    projects: mockProjects,
-    note: 'Replace with real call to CMC public-api listings or quotes. Filter for projects that can advertise on X (licensed products preferred).',
-    promo: 'Join collab: https://coinmarketcap.com/community/profile/alexdolbun/'
-  });
+  res.json({ source: 'stub-cmc', category, projects: mock, promo: 'https://coinmarketcap.com/community/profile/alexdolbun/' });
 });
 
 app.post('/api/topup', async (req, res) => {
-  const { userId, amount, currency = 'USDC', chain = 'base' } = req.body;
+  const { userId, amount, currency = 'USDC' } = req.body;
   if (!userId || !amount || amount <= 0) return res.status(400).json({ error: 'Invalid input' });
-
   const { usd, rate } = await convertToUSD(amount, currency);
   store.balances[userId] = getBalance(userId) + usd;
   store.turnovers[userId] = (store.turnovers[userId] || 0) + usd;
-
-  res.json({
-    success: true,
-    creditedUSD: usd,
-    original: { amount, currency, rate },
-    balanceUSD: store.balances[userId],
-    message: 'Top-up accepted. Buffer enforced. Suitable for stablecoin project campaigns.',
-  });
+  res.json({ success: true, creditedUSD: usd, balanceUSD: store.balances[userId], original: { amount, currency, rate } });
 });
 
 app.post('/api/buy-ads', async (req, res) => {
-  const { userId, amountUSD, campaignPrompt, objective = 'WEBSITE_CONVERSIONS', pixelId } = req.body;
-  if (!userId || !amountUSD || amountUSD < CONFIG.MIN_CAMPAIGN_USD) {
-    return res.status(400).json({ error: `Minimum $${CONFIG.MIN_CAMPAIGN_USD}` });
-  }
-
+  const { userId, amountUSD, objective = 'WEBSITE_CONVERSIONS', pixelId } = req.body;
+  if (!userId || !amountUSD || amountUSD < CONFIG.MIN_CAMPAIGN_USD) return res.status(400).json({ error: `Min $${CONFIG.MIN_CAMPAIGN_USD}` });
   const balance = getBalance(userId);
   const required = amountUSD * (1 + CONFIG.BUFFER_PERCENT);
   const fee = shouldApplyFee(userId) ? amountUSD * CONFIG.FEE_PERCENTAGE : 0;
-  const totalRequired = required + fee;
-
-  if (balance < totalRequired) {
-    return res.status(402).json({ error: 'Insufficient balance including buffer', requiredWithBuffer: totalRequired, balance });
-  }
-
-  store.balances[userId] = balance - (amountUSD + fee);
-
+  if (balance < required + fee) return res.status(402).json({ error: 'Insufficient incl. buffer', requiredWithBuffer: required + fee, balance });
+  store.balances[userId] -= (amountUSD + fee);
   res.json({
     success: true,
     balanceAfter: store.balances[userId],
     feeApplied: fee,
-    mcp: {
-      status: 'draft_created',
-      objective,
-      message: 'Created PAUSED. Activate explicitly. Pixel recommended for conversions.',
-      pixelRecommended: !pixelId && objective.includes('CONVERSION'),
-    },
+    mcp: { status: 'draft_created', objective, message: 'PAUSED. Activate after review. Pixel recommended.', pixelRecommended: !pixelId && objective.includes('CONVERSION') }
   });
 });
 
 app.post('/api/batch-buy-ads', async (req, res) => {
   const { userId, campaigns = [] } = req.body;
-  if (!Array.isArray(campaigns) || campaigns.length === 0) return res.status(400).json({ error: 'campaigns array required' });
-
   const results = [];
   for (const c of campaigns) {
     const amt = c.amountUSD || 0;
@@ -114,14 +85,10 @@ app.post('/api/batch-buy-ads', async (req, res) => {
     const balance = getBalance(userId);
     const required = amt * (1 + CONFIG.BUFFER_PERCENT);
     const fee = shouldApplyFee(userId) ? amt * CONFIG.FEE_PERCENTAGE : 0;
-    if (balance < required + fee) {
-      results.push({ error: 'Insufficient', amount: amt });
-      continue;
-    }
+    if (balance < required + fee) { results.push({ error: 'Insufficient', amount: amt }); continue; }
     store.balances[userId] -= (amt + fee);
     results.push({ status: 'draft_created', amountUSD: amt, fee });
   }
-
   res.json({ success: true, results, balanceAfter: getBalance(userId) });
 });
 
@@ -129,10 +96,24 @@ app.post('/api/roi', (req, res) => {
   const { spend, cpc = 1.5, conversionRate = 0.02, aov = 80 } = req.body;
   const conversions = (spend / cpc) * conversionRate;
   const revenue = conversions * aov;
+  res.json({ estimatedConversions: Math.round(conversions), estimatedRevenue: Math.round(revenue), roas: spend > 0 ? Number((revenue / spend).toFixed(2)) : null });
+});
+
+app.post('/api/backtest', (req, res) => {
+  const { budget, objective = 'WEBSITE_CLICKS', industry = 'general' } = req.body;
+  const bench = BENCHMARKS[objective] || BENCHMARKS.WEBSITE_CLICKS;
+  const impressions = budget / (bench.cpm / 1000);
+  const clicks = bench.cpc ? budget / bench.cpc : impressions * 0.01;
+  const conversions = clicks * (bench.cvr || 0.015);
   res.json({
+    budget,
+    objective,
+    estimatedImpressions: Math.round(impressions),
+    estimatedClicks: Math.round(clicks),
     estimatedConversions: Math.round(conversions),
-    estimatedRevenue: Math.round(revenue),
-    roas: spend > 0 ? Number((revenue / spend).toFixed(2)) : null,
+    estimatedCPA: conversions > 0 ? Number((budget / conversions).toFixed(2)) : null,
+    notes: 'Stub based on 2026 open-market averages. Use with buffer. Refine with real campaign data.',
+    packagesNote: '$1k ≈ 100k–200k impressions (reach); $100k ≈ 10M+ impressions depending on CPM.'
   });
 });
 
@@ -144,17 +125,13 @@ app.get('/api/pixel-snippet', (req, res) => {
 
 app.get('/api/balance/:userId', (req, res) => {
   const bal = getBalance(req.params.userId);
-  res.json({
-    balanceUSD: bal,
-    availableForSpend: Math.max(0, bal / (1 + CONFIG.BUFFER_PERCENT)),
-    bufferPercent: CONFIG.BUFFER_PERCENT,
-  });
+  res.json({ balanceUSD: bal, availableForSpend: Math.max(0, bal / (1 + CONFIG.BUFFER_PERCENT)), bufferPercent: CONFIG.BUFFER_PERCENT });
 });
 
 app.post('/api/email-webhook', (req, res) => {
-  res.json({ received: true, note: 'Bot pipeline for alexdolbun@mail.grokbot.com / cto@unicornsmap.com' });
+  res.json({ received: true, note: 'Bot pipeline ready' });
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.5 on port ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v0.6 on ${PORT}`);
 });

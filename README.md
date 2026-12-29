@@ -1,36 +1,29 @@
-# X Ads MCP x402 OSS Framework (v0.5)
+# X Ads MCP x402 OSS Framework (v0.6)
 
-Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality X Ads campaigns through official or custom MCPs. Optimized for bot pipelines, agencies, bulk global media buying, and **stablecoin / crypto project marketing**.
+Super smart open-source tool for topping up with stablecoins (ZCHF, USDC and 100+ currencies via FX) and running high-quality, conversion-optimized X Ads campaigns through official or custom MCPs. Optimized for bot pipelines, agencies, bulk global media buying, stablecoin/crypto projects, and maximum ROAS across product categories.
 
 **Free < $1M USD turnover. 0.1% fee above that to your stablecoin address (EVM or non-EVM).**
 
-## New in v0.5 — Stablecoin Marketing & CMC Integration
-- **CoinMarketCap API stub**: `/api/cmc/projects` pulls (or mocks) data on crypto projects suitable for X Ads promotion. Uses keyless public endpoints where possible (listings, quotes, categories). Ideal for discovering projects that can top up with stablecoins and run campaigns via this OSS framework.
-- **Stablecoin marketing notes**: Best practices for promoting stablecoins, DeFi, wallets, exchanges on X. Compliance reminders (certification required for financial products, no token sales, geo restrictions).
-- **Promo plan for 11.1K followers**: Collaboration invite tied to https://coinmarketcap.com/community/profile/alexdolbun/ — join the OSS community, top up with ZCHF/USDC, draft campaigns, and amplify via @alexdolbun network.
-- Retained: buffer (25%), FX/liquidity checks, batch drafting, Pixel/ROI, agency bulk support, Ireland/UK context.
+## New in v0.6 — Conversion Excellence & Budget Backtesting
+- **Best practices by category / marginality**: Detailed guide sorted by product type, user intent, and buyer sophistication (e.g. high-margin SaaS vs low-margin ecom). Focus on Pixel + Conversion API, autobid + pay-by-impressions, creative testing, and funnel stages.
+- **Budget packages & backtest stubs**: Predefined packages ($1k → ~1M views at $1 CPM reach, $100k → ~10M views, etc.) with open-market benchmark data. New endpoints for estimating impressions/clicks/conversions by objective and budget.
+- **MCP format configuration**: Documentation and stubs for all configurable line-item objectives, goals, placements, bid strategies, and product types via MCP tools (create_line_item, etc.).
+- **Open market data**: Benchmarks from public sources integrated into ROI and package calculators for continuous improvement.
+- Retained: buffer (25%), FX/liquidity, batch drafting, Pixel/ROI, agency/Ireland-UK notes, CMC project discovery, stablecoin marketing, promo plan.
 
 ## Official Documentation
 ### X Ads MCP
-- https://docs.x.com/x-ads-api/mcp
-- https://docs.x.com/x-ads-api/mcp/reference
+- Overview: https://docs.x.com/x-ads-api/mcp
+- Reference: https://docs.x.com/x-ads-api/mcp/reference
 - Endpoint: `https://ads-api.x.com/mcp`
+- Key: create_campaign / create_line_item always DRAFT/PAUSED; budgets on line items; objectives like WEBSITE_CLICKS + goal WEBSITE_CONVERSIONS + primary_web_event_tag for Pixel.
 
-### CoinMarketCap API
-- Docs: https://coinmarketcap.com/api/documentation/
-- Keyless Public API: prefix paths with `/public-api` on pro-api.coinmarketcap.com (no key needed for listings, simple price, etc.)
-- Free Basic tier available for higher limits.
+### Conversion Tracking
+- https://business.x.com/en/help/campaign-measurement-and-analytics/conversion-tracking-for-websites
+- Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
 
-### x402 & Crypto Ads Policies
-- https://docs.x402.org/
-- X crypto advertising requires certification + local licenses for exchanges/wallets/DeFi; token sales banned; some countries restricted.
-
-## Stablecoin Marketing Use Case
-Projects (especially stablecoins, DePIN, AI agents, DeFi) can:
-1. Top up balance with ZCHF / USDC / EURC via x402.
-2. Pull relevant project data from CMC.
-3. Draft conversion-optimized campaigns (with Pixel) in batches.
-4. Collaborate with the OSS community and @alexdolbun’s 11.1K CMC followers for amplification.
+### Pricing & Benchmarks (open market)
+- No minimum spend. Auction-based. Typical US CPM $5–13 by objective; CPC $0.30–3+ by industry.
 
 ## Quick Start
 ```bash
@@ -39,4 +32,4 @@ cp .env.example .env
 npm start
 ```
 
-See `docs/STABLECOIN_MARKETING.md` and `docs/PROMO_PLAN.md`.
+See `docs/BEST_PRACTICES_CONVERSION.md`, `docs/BUDGET_PACKAGES.md`, and `docs/MCP_FORMATS.md`.
