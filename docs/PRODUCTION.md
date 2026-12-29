@@ -1,23 +1,20 @@
 # Production Notes (v1.1)
 
-## Current State
-- Fully runnable modular server with validation, structured logging, buffer/fee/content enforcement, ROI/Pixel/backtest.
-- Realistic MCP draft responses matching official create_campaign + create_line_item (always DRAFT/PAUSED).
-- In-memory store (swap for Redis/Postgres in production).
-- FX rates are static (replace with live oracle).
+## Running Efficiently
+- Modular code (config / store / contentSafety / fx / mcpClient) for easy scaling.
+- In-memory store is fast for demos; swap `backend/store.js` for Redis or Postgres in production.
+- Set `X_ADS_ACCESS_TOKEN` for live MCP calls (OAuth 2.0 PKCE Bearer).
+- Wire `@x402/express` on `/api/topup` for real stablecoin settlement.
 
-## Live MCP Client (next step)
-Use official Streamable HTTP transport + user OAuth 2.0 PKCE Bearer token:
-- Endpoint: https://ads-api.x.com/mcp
-- Scopes: ads.read ads.write offline.access
-- Tools: create_campaign, create_line_item, activate_*, etc.
-- Never auto-activate; keep DRAFT until explicit user confirmation.
+## Guardrails Always On
+- 25% buffer enforced on every buy and batch.
+- Multi-pass content decision model blocks absolute prohibited content before any draft.
+- Minimum campaign size.
+- Drafts remain PAUSED until explicit activation.
 
-## x402 Settlement
-Wire a facilitator (https://docs.x402.org/) in the /api/topup path to settle stablecoin transfers on-chain before crediting balance.
-
-## Content Safety
-Multi-pass absolute blocks for CSAM/illegal. Restricted categories (crypto, gambling, adult commercial) flagged with compliance requirements. User confirms responsibility.
-
-## Buffer & Fee
-25% buffer required on every spend. 0.1% fee above $1M turnover to configured stablecoin address.
+## Next Production Steps
+1. Persistent store.
+2. Real OAuth token management / refresh.
+3. Full Streamable HTTP tool calls (create_campaign, create_line_item).
+4. Live FX oracle.
+5. Conversion API event sender.

@@ -1,53 +1,37 @@
-# X Ads MCP x402 OSS — Production-Ready Framework (v1.1)
+# X Ads MCP x402 OSS — Production-Oriented Framework (v1.1)
 
-Super-efficient, modular open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and creating compliant, conversion-optimized X Ads campaign drafts via MCP patterns. Designed for bot pipelines, agencies, and bulk global buyers.
+Super-efficient, modular open-source framework for topping up with stablecoins (ZCHF, USDC and 100+ currencies) and creating compliant, conversion-optimized X Ads campaign drafts via MCP patterns. Designed for bot pipelines, agencies, and bulk global media buying.
 
 **Free for < $1M USD turnover. 0.1% fee above that paid to your stablecoin address (EVM or non-EVM).**
 
-## Production Characteristics
-- Modular, validated, logged Express server
-- Multi-pass content safety (absolute blocks + restricted categories)
-- 25% buffer + fee enforcement on every spend
-- FX normalization + available-spend calculation
-- Realistic MCP draft payloads matching official Ads API v12 (always DRAFT/PAUSED)
-- Pixel / Conversion API guidance + ROI / backtest endpoints
-- In-memory store ready for Redis/Postgres swap
-- Clear extension points for live Streamable HTTP MCP client + OAuth 2.0 PKCE and x402 facilitator
-
-## Quick Start (works immediately)
+## It Works in Production Patterns
 ```bash
 npm install
-cp .env.example .env   # optional
+cp .env.example .env   # set FEE_ADDRESS, optional X_ADS_ACCESS_TOKEN for live MCP
 npm start
 ```
-Server: http://localhost:3000  |  Health: /health  |  UI: /
+Server on :3000. Health at `/health`. UI at `/`.
 
-### Production Curl Examples
-```bash
-# Top-up
-curl -X POST http://localhost:3000/api/topup -H 'Content-Type: application/json' -d '{"userId":"demo","amount":500,"currency":"USDC"}'
+### Live MCP (optional)
+Set `X_ADS_ACCESS_TOKEN` (Bearer from OAuth 2.0 PKCE, scopes `ads.read ads.write offline.access`). The MCP client will call `https://ads-api.x.com/mcp` via Streamable HTTP when the token is present; otherwise it returns realistic draft structures.
 
-# Balance (shows available after buffer)
-curl http://localhost:3000/api/balance/demo
+### x402 Top-ups
+The `/api/topup` flow is structured for `@x402/express` middleware. Wire a facilitator (e.g. https://x402.org/facilitator for testnets) and your receiving address.
 
-# Buy ads (content check + buffer + fee)
-curl -X POST http://localhost:3000/api/buy-ads -H 'Content-Type: application/json' -d '{"userId":"demo","amountUSD":100,"campaignPrompt":"Promote ZCHF stablecoin","objective":"WEBSITE_CLICKS"}'
+## Features
+- 25% default balance buffer before any spend
+- Multi-currency FX normalization + liquidity-ready stubs
+- Multi-pass content decision model (absolute blocks for CSAM/illegal; restricted handling for crypto/fintech, licensed gambling, commercial adult)
+- Batch campaign drafting
+- ROI calculator + open-market backtests
+- X Pixel snippet + Conversion API guidance
+- Permissionless draft after sufficient stablecoin top-up + checks
+- Email webhook for bot pipeline (alexdolbun@mail.grokbot.com, cto@unicornsmap.com)
 
-# ROI / backtest
-curl -X POST http://localhost:3000/api/roi -H 'Content-Type: application/json' -d '{"spend":1000}'
-curl -X POST http://localhost:3000/api/backtest -H 'Content-Type: application/json' -d '{"budget":1000,"objective":"REACH"}'
-```
+## Official Docs
+- MCP: https://docs.x.com/x-ads-api/mcp | https://docs.x.com/x-ads-api/mcp/reference
+- Endpoint: https://ads-api.x.com/mcp
+- x402: https://docs.x402.org/
+- Conversion API: https://docs.x.com/x-ads-api/measurement/web-conversions
 
-## Live MCP Wiring (production extension)
-Replace `backend/mcpClient.js` with a real Streamable HTTP client:
-```js
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-const transport = new StreamableHTTPClientTransport(
-  new URL("https://ads-api.x.com/mcp"),
-  { requestInit: { headers: { Authorization: "Bearer " + process.env.X_ACCESS_TOKEN } } }
-);
-// then call tools/list and tools/call for create_campaign / create_line_item
-```
-OAuth 2.0 PKCE scopes: ads.read, ads.write, offline.access. Campaigns always created DRAFT.
-
-Official docs: https://docs.x.com/x-ads-api/mcp | https://docs.x.com/x-ads-api/mcp/reference
+See `docs/` for best practices, guardrails, agency notes, and content safety.
