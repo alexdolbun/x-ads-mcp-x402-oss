@@ -15,7 +15,6 @@ const PORT = CONFIG.PORT;
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// ——— Helpers ———
 function shouldApplyFee(userId) {
   return (store.getTurnover(userId) || 0) > CONFIG.FEE_THRESHOLD_USD;
 }
@@ -24,7 +23,6 @@ function validateUserId(userId) {
   return typeof userId === 'string' && userId.length > 0 && userId.length < 128;
 }
 
-// ——— Routes ———
 app.get('/api/cmc/projects', (req, res) => {
   const { category = 'stablecoin', limit = 10 } = req.query;
   const mock = [
@@ -48,7 +46,7 @@ app.post('/api/topup', async (req, res) => {
       creditedUSD: usd,
       balanceUSD: store.getBalance(userId),
       original: { amount, currency, rate },
-      note: 'Top-up accepted. Sufficient balance enables permissionless draft after content checks.'
+      note: 'Top-up accepted. Sufficient balance (spend + buffer + fee) enables permissionless draft after content checks.'
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -73,7 +71,7 @@ app.post('/api/buy-ads', async (req, res) => {
 
   if (balance < totalRequired) {
     return res.status(402).json({
-      error: 'Insufficient balance including buffer and fee. Top up more stablecoins.',
+      error: 'Insufficient balance including buffer and fee. Top up more stablecoins for permissionless launch.',
       requiredWithBuffer: totalRequired,
       balance,
       availableForSpend: getAvailableSpend(balance)
@@ -89,7 +87,8 @@ app.post('/api/buy-ads', async (req, res) => {
     feeApplied: fee,
     contentDecision: decision,
     mcp: mcpResult,
-    permissionless: true
+    permissionless: true,
+    note: 'Draft created PAUSED. Activate only after review. Pixel recommended for conversions.'
   });
 });
 
@@ -165,14 +164,14 @@ app.post('/api/backtest', (req, res) => {
     estimatedClicks: Math.round(clicks),
     estimatedConversions: Math.round(conversions),
     estimatedCPA: conversions > 0 ? Number((budget / conversions).toFixed(2)) : null,
-    notes: 'Based on 2026 open-market averages. Combine with buffer and content checks.'
+    notes: 'Based on 2026 open-market averages. Combine with 25% buffer and content checks.'
   });
 });
 
 app.get('/api/pixel-snippet', (req, res) => {
   const { pixelId = 'YOUR_PIXEL_ID' } = req.query;
   const baseCode = `<!-- X Pixel Base Code -->\n<script>\n!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');\ntwq('config','${pixelId}');\n</script>`;
-  res.json({ pixelId, baseCode });
+  res.json({ pixelId, baseCode, note: 'Pair with Conversion API + conversion_id for dedup. Capture twclid.' });
 });
 
 app.get('/api/balance/:userId', (req, res) => {
@@ -192,5 +191,5 @@ app.post('/api/email-webhook', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`X Ads MCP x402 OSS v0.8 listening on ${PORT}`);
+  console.log(`X Ads MCP x402 OSS v0.9 listening on ${PORT}`);
 });

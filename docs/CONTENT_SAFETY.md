@@ -1,27 +1,22 @@
-# Content Safety & Decision Models
+# Content Safety & Multi-Pass Decision Models (v0.9)
 
-## Absolute Prohibitions (Zero Tolerance)
+## Absolute Prohibitions (Zero Tolerance — Blocked Immediately)
 - Child sexual exploitation material (CSAM) of any kind (real, illustrated, AI-generated, text, links).
 - Any content involving minors in sexual contexts.
-- Illegal goods/services (drugs, weapons sales between individuals, etc.).
-- Content that could expose the platform or operators to criminal liability.
+- Illegal goods/services that create criminal liability risk.
 
-These are blocked at the decision model layer before any MCP draft is created. Multiple checks (keyword, intent classification stub, creative review).
+Multi-pass checks (keyword + regex patterns) run before any MCP draft.
 
-## Restricted / High-Risk (Allowed Only With Certification + Licenses + Geo)
-- Gambling, casino, sports betting, prediction markets, skills-based games for money: only in countries where X permits and with prior authorization + local licenses. Age gating required. No targeting minors.
-- Crypto / fintech / neobanks / DeFi: exchanges, wallets, staking, cards allowed with X certification + local licensing. ICOs/IEOs/mining prohibited. Educational content often allowed without license.
-- Adult products for 18+: commercially allowed items (lingerie, safer sex education) may pass with restrictions and age targeting. Pornography, explicit sexual content, sex toys in many contexts, and catalogue dating are prohibited globally for ads.
+## Restricted High-Commercial Categories (Allowed With Confirmation + Compliance)
+- **Crypto / Fintech / Neobanks**: Exchanges, wallets, staking, DeFi, cards require X certification + local licenses. Educational content often allowed without license. ICOs/mining prohibited.
+- **Casino / Prediction Markets / Skills-Based Games**: Only in countries where X permits, with prior authorization, valid licenses, age gating, and responsible messaging. Rules differ for skill vs chance.
+- **Adult Commercial (18+)**: Commercially allowed items (lingerie, safer sex education). Explicit sexual content, pornography, and many sex products are prohibited for ads.
 
-## Decision Model Flow (Stub)
-1. Keyword + semantic scan of prompt / creative description.
+## Decision Flow
+1. Absolute prohibition scan → reject.
 2. Category classification (crypto, gambling, adult, general).
-3. If absolute prohibition → reject immediately.
-4. If restricted → require user confirmation of licenses, geo, certification, and age targeting.
-5. Multiple passes recommended for edge cases.
-6. Only then allow MCP draft creation (still PAUSED).
+3. Restricted → flag with requirements (licenses, geo, age, certification). User confirms responsibility.
+4. Sufficient stablecoin balance (spend + 25% buffer + fee) → allow draft.
+5. Draft remains PAUSED until explicit activation.
 
-## Permissionless Launch
-Once balance is topped up with sufficient stablecoins (covering spend + 25% buffer + any fee), and content checks pass, the system supports drafting campaigns. Activation remains explicit and user-controlled.
-
-Users are responsible for complying with X policies and local laws. This framework provides guardrails but is not legal advice.
+Users are responsible for X policies and local laws. This framework provides guardrails, not legal advice.
