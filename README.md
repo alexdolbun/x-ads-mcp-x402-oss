@@ -1,6 +1,6 @@
-# X Ads MCP x402 OSS — Harder Valuable Affordable Media Efficiency (v1.6)
+# X Ads MCP x402 OSS — Deeper Valuable Affordable Media Efficiency (v1.7)
 
-Super-efficient modular framework with advanced cost-efficiency scoring and objective optimization for more affordable media outcomes. Free < $1M USD turnover; 0.1% fee above that to your stablecoin address.
+Super-efficient modular framework with enhanced cost-efficiency scoring and multi-objective optimization for more affordable media outcomes. Free < $1M USD turnover; 0.1% fee above that to your stablecoin address.
 
 ## Run
 ```bash
@@ -10,8 +10,8 @@ npm start
 ```
 
 ## Enhanced Efficiency
-- Advanced cost-efficiency scoring (0-100) on ROI and backtest
-- Objective optimization hints for lower effective cost (REACH/VIDEO_VIEWS preferred for constrained budgets)
+- Deeper cost-efficiency scoring (0-100) with multi-factor weighting
+- Multi-objective optimization recommendations based on budget and goals
 - All prior production logic: multi-pass content safety, 25% buffer, FX, Pixel, batch, live-ready MCP
 
 Official MCP: https://docs.x.com/x-ads-api/mcp | x402: https://docs.x402.org/

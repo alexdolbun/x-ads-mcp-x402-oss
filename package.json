@@ -1,7 +1,7 @@
 {
   "name": "x-ads-mcp-x402-oss",
-  "version": "1.6.0",
-  "description": "Production OSS framework with advanced affordable media efficiency scoring, modular engineering, content safety, buffers, multi-currency, ROI, and Pixel tooling",
+  "version": "1.7.0",
+  "description": "Production OSS framework with deeper affordable media efficiency scoring and multi-objective optimization, modular engineering, content safety, buffers, multi-currency, ROI, and Pixel tooling",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
